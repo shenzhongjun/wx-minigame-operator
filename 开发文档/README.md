@@ -86,6 +86,8 @@
 | 包仓（已有） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 代码 + 包内档案，按版本打 tag（97 commits / 30 tags） |
 | 文档仓（本仓） | 项目根 `wx-minigame-operator\` | 只有包外文档，首次提交 `cf84b43` |
 
+远端：`github.com/shenzhongjun/wx-minigame-operator-docs`（私有，2026-11-02 建）。
+
 **为什么不合仓**：包住在 marketplace 目录（加载路径写死），文档住在工作区，两个位置进不了一个工作树；合仓只能靠搬包 + 同步脚本，反而制造双源漂移。
 
 **对齐规则**：文档仓的提交信息里写「对应专家包版本 vX.Y.Z」，两个仓靠版本号对齐。`.gitignore` 已排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），因为基准丢了就等于没有回归。

@@ -314,7 +314,7 @@ OCR 匹配铁律：全面 N 字命中宁宽勿严；**2 字关键字零容差错
 | 仓库 | 位置 | 管什么 |
 |---|---|---|
 | 包仓（已有） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 代码 + 包内档案，按版本打 tag（97 commits / 30 tags） |
-| 文档仓（本仓） | 项目根 `游戏\wx-minigame-operator\` | 只有包外文档，首次提交 `cf84b43`（108 文件），.git 8.7MB |
+| 文档仓（本仓） | 项目根 `游戏\wx-minigame-operator\` | 只有包外文档，首次提交 `cf84b43`（108 文件），.git 8.7MB；远端 `github.com/shenzhongjun/wx-minigame-operator-docs`（私有） |
 
 **为什么不合仓**：包住在 marketplace 目录（加载路径写死），文档住在工作区，两个位置进不了一个工作树；硬凑只能搬包 + 加同步脚本，等于凭空造一个双源漂移风险。业内同例：`microsoft/vscode` + `vscode-docs`、`kubernetes/kubernetes` + `website` 都是分仓；`python/cpython`、`nodejs/node`、`gitlab-org/gitlab` 是同仓——差别在文档是否独立分发。
 
