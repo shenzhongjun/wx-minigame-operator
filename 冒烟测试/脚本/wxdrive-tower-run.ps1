@@ -1,4 +1,4 @@
-# wxdrive-tower-run.ps1 - tower chain driver (nav -> ensure -> wait settle -> return -> town)
+﻿# wxdrive-tower-run.ps1 - tower chain driver (nav -> ensure -> wait settle -> return -> town)
 # ASCII only. Referencing package scripts by absolute path (smoke-test convention).
 $ErrorActionPreference = 'Continue'
 $env:Path = "C:\Windows\System32\WindowsPowerShell\v1.0;$env:Path"

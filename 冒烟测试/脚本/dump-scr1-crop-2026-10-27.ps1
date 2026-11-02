@@ -26,7 +26,7 @@ function Dump-Crop([int]$x0, [int]$y0, [int]$x1, [int]$y1, [string]$tag, [bool]$
     $gr.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $gr.DrawImage($gs, 0, 0, $big.Width, $big.Height)
     $gr.Dispose(); $gs.Dispose()
-    $out = "C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\dump-scr1-$tag.png"
+    $out = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\dump-scr1-$tag.png"
     $big.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
     $big.Dispose()
     "saved $out"

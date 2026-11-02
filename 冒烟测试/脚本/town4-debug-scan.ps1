@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $src = New-Object System.Drawing.Bitmap 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正1-雪地.jpg'
 # 用与主测试相同的归一化（正1是整窗图，需先归一化——直接复用主脚本已产出的归一化图）
-$bmp = New-Object System.Drawing.Bitmap 'C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\norm-正1雪地.png'
+$bmp = New-Object System.Drawing.Bitmap 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正1-雪地.jpg'
 $src.Dispose()
 "== 区域内颜色采样（福利区 685-745/78-128，商城区 840-900/78-128）=="
 foreach ($reg in @(@('福利',685,745), @('商城',840,900))) {

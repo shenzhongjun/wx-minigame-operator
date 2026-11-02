@@ -31,8 +31,8 @@ foreach ($pair in @(@("OFF(img1)", $img1), @("ON(img2)", $img2))) {
 # 裁剪目验图
 $crop1 = $img1.Clone([System.Drawing.Rectangle]::new($X0, $Y0, $X1-$X0, $Y1-$Y0), $img1.PixelFormat)
 $crop2 = $img2.Clone([System.Drawing.Rectangle]::new($X0, $Y0, $X1-$X0, $Y1-$Y0), $img2.PixelFormat)
-$crop1.Save("C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\标定-自动按钮裁剪-关.png", [System.Drawing.Imaging.ImageFormat]::Png)
-$crop2.Save("C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\标定-自动按钮裁剪-开.png", [System.Drawing.Imaging.ImageFormat]::Png)
+$crop1.Save("C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\标定-自动按钮裁剪-关.png", [System.Drawing.Imaging.ImageFormat]::Png)
+$crop2.Save("C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\标定-自动按钮裁剪-开.png", [System.Drawing.Imaging.ImageFormat]::Png)
 $crop1.Dispose(); $crop2.Dispose()
 $img1.Dispose(); $img2.Dispose()
 "crops saved: 标定-自动按钮裁剪-关.png / 标定-自动按钮裁剪-开.png (region img ($X0,$Y0)-($X1,$Y1))"

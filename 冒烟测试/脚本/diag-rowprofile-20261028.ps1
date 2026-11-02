@@ -1,8 +1,8 @@
 ﻿# diag-rowprofile-20261028.ps1 - 对比两张主城截图左上按钮区的逐行白像素分布（只读诊断）
 Add-Type -AssemblyName System.Drawing
 $imgs = @(
-  @{ n = "today-design-1138x708"; p = "C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\主城核对-2-20261028.png" },
-  @{ n = "1027-client-1178x744"; p = "C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\诊断-主城行剖面-20261027-2255.png" }
+  @{ n = "today-design-1138x708"; p = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\主城核对-2-20261028.png" },
+  @{ n = "1027-client-1178x744"; p = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\诊断-主城行剖面-20261027-2255.png" }
 )
 foreach ($im in $imgs) {
   $b = New-Object System.Drawing.Bitmap $im.p

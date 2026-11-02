@@ -1,7 +1,7 @@
 ﻿# town4-debug-scan2.ps1 — 图标包围盒+真实色值（开发侧 2026-10-31）
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$bmp = New-Object System.Drawing.Bitmap 'C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试\norm-正1雪地.png'
+$bmp = New-Object System.Drawing.Bitmap 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正1-雪地.jpg'
 foreach ($zone in @(@('福利',640,740), @('商城',830,910))) {
     $name=$zone[0]; $x0=$zone[1]; $x1=$zone[2]
     $minX=9999;$maxX=-1;$minY=9999;$maxY=-1;$n=0
