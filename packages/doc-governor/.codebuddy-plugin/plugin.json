@@ -1,0 +1,43 @@
+{
+  "name": "doc-governor",
+  "version": "1.0.0",
+  "description": "Documentation governance agent for the wx-minigame-operator project: decides where a doc belongs, enforces naming, detects dangling references, and archives superseded docs. Never rewrites source rules, only points to them.",
+  "author": {
+    "name": "zhouyijie"
+  },
+  "agents": ["./agents/doc-governor.md"],
+  "skills": ["./skills/doc-governance"],
+
+  "expertType": "agent",
+  "agentName": "doc-governor",
+
+  "displayName": {
+    "en": "Doc Governor",
+    "zh": "文档治理员"
+  },
+  "profession": {
+    "en": "Documentation Governance Specialist",
+    "zh": "文档治理专家"
+  },
+  "displayDescription": {
+    "en": "Owns document placement, naming, dangling-reference checks and archiving for both in-package and out-of-package docs; uses scripts instead of memory, never duplicates the rules themselves.",
+    "zh": "专管文档落地：判归属、定命名、查断链、催归档，用脚本代替记性，两套规范各归其位不打架。"
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "10-ProjectQuality",
+  "defaultInitPrompt": {
+    "zh": "先做一次全量文档体检，把违规清单报给我",
+    "en": "Run a full documentation audit and report the violation list"
+  },
+  "plugin": "doc-governor",
+  "tags": [
+    { "en": "Doc Governance", "zh": "文档治理" },
+    { "en": "Naming Convention", "zh": "命名规范" },
+    { "en": "Broken Link Audit", "zh": "断链校验" }
+  ],
+  "quickPrompts": [
+    { "en": "Run a full documentation audit and report the violation list", "zh": "先做一次全量文档体检，把违规清单报给我" },
+    { "en": "Where should this doc go, and what should it be named?", "zh": "这份内容该归到哪个目录、叫什么名？帮我判" },
+    { "en": "Rename this doc and sync every reference to it", "zh": "把这份文档改名，并同步所有引用" }
+  ]
+}

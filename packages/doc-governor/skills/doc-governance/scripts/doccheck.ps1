@@ -1,0 +1,152 @@
+﻿# doccheck.ps1 — 包外文档全仓体检（doc-governor v1.0）
+# 用途：只读体检，报命名/日期/目录/断链/头注违规，并给建议新名。不自动改名。
+# 铁律参考：包外仓 README §一 目录结构、§二 归属表、§四 命名规范。
+# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File doccheck.ps1 [-Root <项目根>]
+# 退出码：0=零违规；1=有违规。
+
+param(
+  [string]$Root = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator',
+  [string]$NoteFrom = '2026-11-03'
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path $Root)) {
+  Write-Host "[FAIL] 项目根不存在：$Root" -ForegroundColor Red
+  exit 1
+}
+
+$script:issues = New-Object System.Collections.ArrayList
+function Add-Issue([string]$file, [string]$problem, [string]$suggest) {
+  [void]$script:issues.Add([pscustomobject]@{ 文件 = $file; 问题 = $problem; 建议 = $suggest })
+}
+
+function Fix-DateFormat([string]$n) {
+  return [regex]::Replace($n, '(\d{4})(\d{2})(\d{2})', '$1-$2-$3')
+}
+
+$docRoot = Join-Path $Root '开发文档'
+
+# --- 1. 根目录不许散落 md ---
+foreach ($f in (Get-ChildItem -LiteralPath $Root -File -Filter *.md)) {
+  if ($f.Name -ne 'README.md') {
+    Add-Issue $f.Name '根目录只允许 README.md' '归位到 开发文档/ 对应子目录'
+  }
+}
+
+# --- 2. 事件记录目录：前缀 + YYYY-MM-DD ---
+$eventRules = @(
+  [pscustomobject]@{ Dir = '开发文档\实机留痕'; Prefix = '留痕-'; Pattern = '^留痕-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\交接'; Prefix = '工作交接文档-wx-minigame-operator-'; Pattern = '^工作交接文档-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\代码审查'; Prefix = '代码审查-'; Pattern = '^代码审查-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\方案设计'; Prefix = '方案-'; Pattern = '^(方案|优化方案)-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\接口规范'; Prefix = '接口契约-'; Pattern = '^(接口契约-.+-\d{4}-\d{2}-\d{2}|模块清单与固化规范-\d{4}-\d{2}-\d{2})\.md$' }
+)
+
+foreach ($rule in $eventRules) {
+  $d = Join-Path $Root $rule.Dir
+  if (-not (Test-Path $d)) { continue }
+  foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
+    if ($f.Name -match $rule.Pattern) { continue }
+    $fixed = Fix-DateFormat $f.Name
+    if ($fixed -notlike ($rule.Prefix + '*')) { $fixed = $rule.Prefix + $fixed }
+    $rel = ($rule.Dir + '\' + $f.Name).Replace('\', '/')
+    Add-Issue $rel '事件记录命名不符（前缀/日期格式）' ("改名 → " + $fixed)
+  }
+}
+
+# --- 3. 活文档目录：不带日期、固定名 ---
+$liveRules = @(
+  [pscustomobject]@{ Dir = '开发文档\待办'; Allow = @('待办清单.md') },
+  [pscustomobject]@{ Dir = '开发文档'; Allow = @('开发文档-wx-minigame-operator.md') }
+)
+
+foreach ($rule in $liveRules) {
+  $d = Join-Path $Root $rule.Dir
+  if (-not (Test-Path $d)) { continue }
+  foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
+    $ok = $false
+    foreach ($a in $rule.Allow) { if ($f.Name -eq $a) { $ok = $true } }
+    if ($rule.Dir -eq '开发文档' -and $f.Name -like '对照表-*') { $ok = $true }
+    if ($ok) { continue }
+    $rel = ($rule.Dir + '\' + $f.Name).Replace('\', '/')
+    Add-Issue $rel '活文档不许带日期或自造名' ('应为：' + ($rule.Allow -join ' / ') + '（就地更新，不建副本）')
+  }
+}
+
+# --- 4. 相对路径断链（正斜杠、反斜杠两种写法都认）---
+$scanDirs = @($Root, $docRoot, (Join-Path $Root '冒烟测试'))
+$linkPat = '(开发文档|归档|冒烟测试|测试图片集)[/\\][^\s`|()（）\[\]《》:：<>*]*\.(md|ps1|csv|png|jpg)'
+$checked = @{}
+foreach ($sd in $scanDirs) {
+  if (-not (Test-Path $sd)) { continue }
+  foreach ($f in (Get-ChildItem -LiteralPath $sd -Recurse -File -Filter *.md)) {
+    if ($f.FullName -match '\\backup\\|\\\.git\\|\\归档\\') { continue }
+    if ($checked.ContainsKey($f.FullName)) { continue }
+    $checked[$f.FullName] = 1
+    $t = [System.IO.File]::ReadAllText($f.FullName)
+    foreach ($m in [regex]::Matches($t, $linkPat)) {
+      $p = $m.Value
+      if ($p -match '\.\.\.' -or $p -match '<' -or $p -match '>') { continue }
+      $full = Join-Path $Root ($p -replace '/', '\')
+      if (-not (Test-Path $full)) {
+        Add-Issue ($f.FullName.Replace($Root + '\', '')) ("断链：" + $p) '改路径或补文件'
+      }
+    }
+  }
+}
+
+# --- 5. 事件记录必须有头注（首 12 行内有 > 引用行）---
+# 头注规范自 -NoteFrom 起生效，之前的存量文档不追溯（存量不改名、不改正文铁律）。
+foreach ($rule in $eventRules) {
+  $d = Join-Path $Root $rule.Dir
+  if (-not (Test-Path $d)) { continue }
+  foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
+    $dm = [regex]::Match($f.Name, '(\d{4}-\d{2}-\d{2})\.md$')
+    if (-not $dm.Success) { continue }
+    if ($dm.Groups[1].Value -lt $NoteFrom) { continue }
+    $lines = Get-Content -LiteralPath $f.FullName -Encoding UTF8 -TotalCount 12
+    $hasNote = $false
+    foreach ($l in $lines) { if ($l.TrimStart().StartsWith('>')) { $hasNote = $true } }
+    if (-not $hasNote) {
+      $rel = ($rule.Dir + '\' + $f.Name).Replace('\', '/')
+      Add-Issue $rel '缺头注（来源/触发）' '首 12 行内补 > 引用块，见 docnew.ps1 模板'
+    }
+  }
+}
+
+# --- 6. 运行截图超 5 天保留期（README §一 硬规则 2）---
+$runDir = Join-Path $Root '测试图片集\运行截图'
+if (Test-Path $runDir) {
+  $limit = (Get-Date).AddDays(-5)
+  foreach ($f in (Get-ChildItem -LiteralPath $runDir -File)) {
+    if ($f.LastWriteTime -lt $limit) {
+      Add-Issue ('测试图片集/运行截图/' + $f.Name) ('超 5 天保留期（' + $f.LastWriteTime.ToString('yyyy-MM-dd') + '）') '跑 wxshotclean.ps1 -Apply 清理（被脚本/文档引用的会自动跳过）'
+    }
+  }
+}
+
+# --- 7. 测试图片集一律中文命名（README §一 硬规则 1）---
+$imgRoot = Join-Path $Root '测试图片集'
+if (Test-Path $imgRoot) {
+  foreach ($f in (Get-ChildItem -LiteralPath $imgRoot -Recurse -File -Include *.png, *.jpg, *.jpeg)) {
+    if ($f.Name -notmatch '[\u4e00-\u9fff]') {
+      Add-Issue ($f.FullName.Replace($Root + '\', '')) '文件名无中文（硬规则：一律中文命名）' '改名 → 场景-内容-日期.png，改前先跑 docrefs.ps1 扫引用'
+    }
+  }
+}
+
+# --- 输出 ---
+Write-Host '=== doccheck 包外文档体检 ==='
+Write-Host "项目根：$Root"
+Write-Host "扫描 md：$($checked.Count) 份（不含 backup/归档）"
+Write-Host ''
+
+if ($script:issues.Count -eq 0) {
+  Write-Host '[PASS] 0 违规' -ForegroundColor Green
+  exit 0
+}
+
+$script:issues | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+Write-Host "[FAIL] $($script:issues.Count) 条违规" -ForegroundColor Red
+exit 1
