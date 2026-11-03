@@ -25,6 +25,7 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 │  ├─ 实机留痕/          真机跑出来的原始记录
 │  └─ 交接/              工作交接文档，按时间排，是历史快照
 ├─ packages/              ← 专家包源码（唯一真相，见 §八）
+│  ├─ wx-minigame-operator/  主包：agents + SKILL.md + references + scripts
 │  └─ doc-governor/       文档治理员：agent 定义 + doc-governance skill + 3 脚本
 ├─ tools/
 │  └─ deploy.ps1          ← 发布脚本：packages/ → WorkBuddy 专家目录
@@ -92,18 +93,21 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 4. **测试图片集不进版本控制**：截图体积大（当前 250MB 量级）且可再生，只作临时证据；`回归图片/` 是唯一例外（保留基准）。
 5. **包内外边界**：本仓任何文件都不被专家包内部引用（专家包保持独立封闭），主档 §10 只做单向指针。
 
-## 六、版本控制
+## 六、版本控制（2026-11-03 起改为单仓）
 
-本项目用**两个仓库**（2026-11-02 用户定版）：
+**一个仓库管全部**：项目根 `wx-minigame-operator\`。
 
-| 仓库 | 位置 | 管什么 |
+| 内容 | 位置 | 进不进本仓 |
 |---|---|---|
-| 包仓（已有） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 代码 + 包内档案，按版本打 tag（97 commits / 30 tags） |
-| 文档仓（本仓） | 项目根 `wx-minigame-operator\` | 只有包外文档，首次提交 `cf84b43` |
+| 专家包源码 | `packages\<包名>\` | 进 |
+| 包外文档 | `开发文档\`、`归档\` 等 | 进（截图/备份/日志除外，见 `.gitignore`） |
+| 发布产物 | `~\.workbuddy\plugins\...\plugins\` | 不进，见 §八 |
 
-远端：`github.com/shenzhongjun/wx-minigame-operator-docs`（私有，2026-11-02 建）。
+远端：`github.com/shenzhongjun/wx-minigame-operator-docs`（私有，2026-11-02 建）。**待改名为 `wx-minigame-operator`**。
 
-**为什么不合仓**：包住在 marketplace 目录（加载路径写死），文档住在工作区，两个位置进不了一个工作树；合仓只能靠搬包 + 同步脚本，反而制造双源漂移。
+原包仓 `github.com/shenzhongjun/wx-minigame-operator`：内容和 97 个提交、30 个 tag 已并入本仓，待转成只读归档。
+
+**为什么原来合不了、现在合得了**：原来包住在 marketplace 目录，加载路径写死，跟工作区进不了同一个工作树。现在源码搬进 `packages\`，marketplace 只是复制出来的成品，障碍就没了。
 
 ## 七、谁来执行这些规则（2026-11-03 定）
 
@@ -160,5 +164,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package do
 - **改代码改 `packages/`，永远不要改部署目录**——那里被覆盖不会有人提醒你。
 - **发布前确认操作员没在跑任务**。替换脚本文件时正在跑的流程会读到半个文件。
 - **发布后立刻 `deploy.ps1` 复查**，应显示 `[PASS] 全部一致`。
-- `wx-minigame-operator` 主包尚未迁入 `packages/`（它还带着 97 commits 的自有历史，迁入要用 `git subtree` 保史，单独一轮做）。
+
+### 主包已迁入（2026-11-03）
+
+`packages/wx-minigame-operator/`（53 文件）用 `git subtree add` 并入，**97 个提交 + 30 个版本 tag 全部保留**。
+
+**历史怎么查**：合并后原来的提交在合并点的另一条父线上，所以 `git log -- packages/...` 只看得到合并之后。要看完整历史：
+
+```bash
+git log --oneline b567111        # 主线：97 个提交，一直到 v1.0.0
+git log --oneline -1 v1.1.28     # 任一 tag 都能直接看
+git show <sha>                   # 具体某次改动
+```
+
+30 个 tag（v1.0.0 ~ v1.1.28）已重建在本仓，`git tag` 可列。发布日期与提交点跟原仓一致。
+
+**部署目录里的 `.git` 已移出**（备份在 `backup/pkg-git-20261103`）。现在它纯粹是成品目录，改动不会再有"能提交"的错觉。
+
+### 一个已知的不一致（待处理）
+
+`plugin.json` 的 `version` 停在 **1.1.4**，而实际版本已到 **v1.1.28**（版本靠 git tag 记录，没人回头改 manifest）。这会让专家中心显示旧版本号。要不要统一改、怎么改（手动跟 tag / 发布脚本自动写入），需要单独定。
 

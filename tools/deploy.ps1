@@ -6,6 +6,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package doc-governor -Apply
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply -Force
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply -Refresh   # 内容已一致，只补 .deployed.json 溯源
 #
 # 退出码：0=一致/发布成功；1=有差异（仅对比模式）；2=被安全检查拦住。
 
@@ -13,6 +14,7 @@ param(
   [string[]]$Package = @(),
   [switch]$Apply,
   [switch]$Force,
+  [switch]$Refresh,
   [string]$Root = '',
   [string]$Target = ''
 )
@@ -136,6 +138,8 @@ foreach ($n in $names) {
   }
 
   if ($diff -gt 0 -or $tampered) { $needApply += $n }
+  # -Refresh：内容已一致但还没有 .deployed.json 时，补写溯源标记
+  elseif ($Refresh -and -not (Test-Path $depFile)) { $needApply += $n }
 }
 
 $rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
