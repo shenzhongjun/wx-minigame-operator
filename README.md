@@ -24,6 +24,10 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 │  ├─ 代码审查/          外部审查报告（含结论与整改项）
 │  ├─ 实机留痕/          真机跑出来的原始记录
 │  └─ 交接/              工作交接文档，按时间排，是历史快照
+├─ packages/              ← 专家包源码（唯一真相，见 §八）
+│  └─ doc-governor/       文档治理员：agent 定义 + doc-governance skill + 3 脚本
+├─ tools/
+│  └─ deploy.ps1          ← 发布脚本：packages/ → WorkBuddy 专家目录
 ├─ 归档/                  已完成的一次性产物（体系打磨总结、窗口简报、临时截图）
 ├─ 冒烟测试/              一次性测试与标定脚本，分 脚本/ 与 日志/
 ├─ 测试图片集/
@@ -116,3 +120,45 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 **写文档、改名、归档之前，先找 `doc-governor`**；拿不准归哪儿的，让它停下问你，别自己猜。
 
 **对齐规则**：文档仓的提交信息里写「对应专家包版本 vX.Y.Z」，两个仓靠版本号对齐。`.gitignore` 已排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），因为基准丢了就等于没有回归。
+
+## 八、专家包源码与发布（2026-11-03 建）
+
+**一句话**：源码只住在 `packages/`，`~\.workbuddy\plugins\...\plugins\` 是发布出来的成品，**只写不改**。
+
+```
+packages/<包名>/  ──deploy.ps1 -Apply──▶  ~\.workbuddy\plugins\marketplaces\my-experts\plugins\<包名>\
+   （唯一真相，进 git）                      （运行位置，被覆盖，带 .deployed.json 溯源）
+```
+
+### 怎么发
+
+```powershell
+# 1. 看差异（默认就是这个动作，不改任何东西）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
+
+# 2. 确认后发布
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
+
+# 3. 只发某一个包
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package doc-governor -Apply
+```
+
+发布时会在部署目录写 `.deployed.json`（版本 + git commit + 时间 + 文件数 + 内容哈希），**出问题能查到当时装的是哪一版**。
+
+### 三条安全闸
+
+1. **部署目录被手改过 → 拦住不覆盖**。改了想硬推，加 `-Force`。
+2. **部署位置是链接 → 直接拒绝**。原因见下。
+3. **`plugin.json` 版本与 `marketplace.json` 不一致 → 告警**，并给出重新 register 的命令。
+
+### 为什么不用目录链接（实测结论，别重试）
+
+2026-11-03 试过 `mklink /J` 把部署目录指回 `packages/`：文件读写、脚本执行、`marketplace.json` 解析全部正常，但官方 `validate_expert.py` 用 realpath 解析后判定「专家不在专家目录下」，直接报错。工具链不认链接，所以走复制。已回滚，无残留。
+
+### 铁律
+
+- **改代码改 `packages/`，永远不要改部署目录**——那里被覆盖不会有人提醒你。
+- **发布前确认操作员没在跑任务**。替换脚本文件时正在跑的流程会读到半个文件。
+- **发布后立刻 `deploy.ps1` 复查**，应显示 `[PASS] 全部一致`。
+- `wx-minigame-operator` 主包尚未迁入 `packages/`（它还带着 97 commits 的自有历史，迁入要用 `git subtree` 保史，单独一轮做）。
+
