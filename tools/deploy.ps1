@@ -46,7 +46,9 @@ function Get-Manifest([string]$dir) {
   if (-not (Test-Path $dir)) { return $m }
   foreach ($f in (Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
     $rel = $f.FullName.Substring($dir.Length).TrimStart('\')
-    if ($rel -like '.git\*' -or $rel -eq '.deployed.json') { continue }
+    if ($rel -like '.git\*') { continue }
+    # 部署侧运行时产物（WorkBuddy 自己写的），不算源码差异
+    if ($rel -match '^\.(deployed\.json|pending-preview-session|created-by-session)$') { continue }
     $m[$rel] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
   }
   return $m

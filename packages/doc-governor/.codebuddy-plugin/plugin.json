@@ -1,16 +1,18 @@
 {
   "name": "doc-governor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Documentation governance agent for the wx-minigame-operator project: decides where a doc belongs, enforces naming, detects dangling references, and archives superseded docs. Never rewrites source rules, only points to them.",
   "author": {
     "name": "zhouyijie"
   },
-  "agents": ["./agents/doc-governor.md"],
-  "skills": ["./skills/doc-governance"],
-
+  "agents": [
+    "./agents/doc-governor.md"
+  ],
+  "skills": [
+    "./skills/doc-governance"
+  ],
   "expertType": "agent",
   "agentName": "doc-governor",
-
   "displayName": {
     "en": "Doc Governor",
     "zh": "文档治理员"
@@ -31,13 +33,31 @@
   },
   "plugin": "doc-governor",
   "tags": [
-    { "en": "Doc Governance", "zh": "文档治理" },
-    { "en": "Naming Convention", "zh": "命名规范" },
-    { "en": "Broken Link Audit", "zh": "断链校验" }
+    {
+      "en": "Doc Governance",
+      "zh": "文档治理"
+    },
+    {
+      "en": "Naming Convention",
+      "zh": "命名规范"
+    },
+    {
+      "en": "Broken Link Audit",
+      "zh": "断链校验"
+    }
   ],
   "quickPrompts": [
-    { "en": "Run a full documentation audit and report the violation list", "zh": "先做一次全量文档体检，把违规清单报给我" },
-    { "en": "Where should this doc go, and what should it be named?", "zh": "这份内容该归到哪个目录、叫什么名？帮我判" },
-    { "en": "Rename this doc and sync every reference to it", "zh": "把这份文档改名，并同步所有引用" }
+    {
+      "en": "Run a full documentation audit and report the violation list",
+      "zh": "先做一次全量文档体检，把违规清单报给我"
+    },
+    {
+      "en": "Where should this doc go, and what should it be named?",
+      "zh": "这份内容该归到哪个目录、叫什么名？帮我判"
+    },
+    {
+      "en": "Rename this doc and sync every reference to it",
+      "zh": "把这份文档改名，并同步所有引用"
+    }
   ]
 }

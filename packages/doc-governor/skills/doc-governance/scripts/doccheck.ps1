@@ -75,13 +75,14 @@ foreach ($rule in $liveRules) {
 }
 
 # --- 4. 相对路径断链（正斜杠、反斜杠两种写法都认）---
+# 跳过 packages\：那是专家包源码（包内文档），归 管理新规.md 管，不归本脚本管。
 $scanDirs = @($Root, $docRoot, (Join-Path $Root '冒烟测试'))
 $linkPat = '(开发文档|归档|冒烟测试|测试图片集)[/\\][^\s`|()（）\[\]《》:：<>*]*\.(md|ps1|csv|png|jpg)'
 $checked = @{}
 foreach ($sd in $scanDirs) {
   if (-not (Test-Path $sd)) { continue }
   foreach ($f in (Get-ChildItem -LiteralPath $sd -Recurse -File -Filter *.md)) {
-    if ($f.FullName -match '\\backup\\|\\\.git\\|\\归档\\') { continue }
+    if ($f.FullName -match '\\backup\\|\\\.git\\|\\归档\\|\\packages\\') { continue }
     if ($checked.ContainsKey($f.FullName)) { continue }
     $checked[$f.FullName] = 1
     $t = [System.IO.File]::ReadAllText($f.FullName)

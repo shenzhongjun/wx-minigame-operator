@@ -309,13 +309,16 @@ OCR 匹配铁律：全面 N 字命中宁宽勿严；**2 字关键字零容差错
 3. 移动或改名后必须同步全部引用并做一次路径可解析校验，含 `.workbuddy/memory/MEMORY.md` 的指针。
 4. 归档只迁位置不改内容；还在用的活文档不许进 `归档/`。
 
-**版本控制：两个仓库（2026-11-02 用户定版）**
+**版本控制：单仓（2026-11-03 改造，取代 11-02 的两仓方案）**
 
-| 仓库 | 位置 | 管什么 |
+| 内容 | 位置 | 进仓 |
 |---|---|---|
-| 包仓（已有） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 代码 + 包内档案，按版本打 tag（97 commits / 30 tags） |
-| 文档仓（本仓） | 项目根 `游戏\wx-minigame-operator\` | 只有包外文档，首次提交 `cf84b43`（108 文件），.git 8.7MB；远端 `github.com/shenzhongjun/wx-minigame-operator-docs`（私有） |
+| 专家包源码 | `packages\<包名>\` | 是 |
+| 包外文档 | `开发文档\`、`归档\` 等 | 是（截图/备份/日志除外） |
+| 发布产物 | `~\.workbuddy\plugins\...\plugins\` | 否，由 `tools\deploy.ps1` 单向复制 |
 
-**为什么不合仓**：包住在 marketplace 目录（加载路径写死），文档住在工作区，两个位置进不了一个工作树；硬凑只能搬包 + 加同步脚本，等于凭空造一个双源漂移风险。业内同例：`microsoft/vscode` + `vscode-docs`、`kubernetes/kubernetes` + `website` 都是分仓；`python/cpython`、`nodejs/node`、`gitlab-org/gitlab` 是同仓——差别在文档是否独立分发。
+远端 `github.com/shenzhongjun/wx-minigame-operator`（私有）。原包仓已改名 `-legacy` 并归档只读，97 commits / 30 tags 经 `git subtree` 完整并入本仓。
+
+**为什么能从两仓改回单仓**：11-02 判"合不了"的前提是"包必须住在 marketplace 目录"，那条前提在 11-03 被推翻了——源码搬进 `packages\`，marketplace 只留复制出来的成品。前提一变，结论就变，这是 ADR 该有的样子：不改旧记录，写新的取代它。
 
 **对齐规则**：文档仓提交信息写「对应专家包版本 vX.Y.Z」。`.gitignore` 排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），基准丢了等于没有回归。

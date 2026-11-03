@@ -103,9 +103,9 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 | 包外文档 | `开发文档\`、`归档\` 等 | 进（截图/备份/日志除外，见 `.gitignore`） |
 | 发布产物 | `~\.workbuddy\plugins\...\plugins\` | 不进，见 §八 |
 
-远端：`github.com/shenzhongjun/wx-minigame-operator-docs`（私有，2026-11-02 建）。**待改名为 `wx-minigame-operator`**。
+远端：`github.com/shenzhongjun/wx-minigame-operator`（私有，2026-11-03 定名）。
 
-原包仓 `github.com/shenzhongjun/wx-minigame-operator`：内容和 97 个提交、30 个 tag 已并入本仓，待转成只读归档。
+旧包仓 `shenzhongjun/wx-minigame-operator` 已改名为 **`wx-minigame-operator-legacy`** 并**归档为只读**；它的 97 个提交和 30 个 tag 已完整并入本仓。旧 `-docs` 仓名已废弃（GitHub 会自动重定向到新名）。
 
 **为什么原来合不了、现在合得了**：原来包住在 marketplace 目录，加载路径写死，跟工作区进不了同一个工作树。现在源码搬进 `packages\`，marketplace 只是复制出来的成品，障碍就没了。
 
