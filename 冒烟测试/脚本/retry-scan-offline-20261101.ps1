@@ -10,11 +10,11 @@ $scripts = "C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugin
 
 $root = "C:\Users\zhouyijie\WorkBuddy\游戏"
 $cases = @(
-    @{ P = "$root\wx-verify\刷图-第1轮结算页-20261030-0117.png"; Expect = $true;  Desc = '结算页(10-30 实测r1)' },
+    @{ P = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\刷图-第1轮结算页-20261030-0117.png"; Expect = $true;  Desc = '结算页(10-30 实测r1)' },
     @{ P = "$root\wx-verify\结算三栏布局-20261028.png";          Expect = $true;  Desc = '结算三栏' },
-    @{ P = "$root\冒烟测试\norm-负-结算两栏.png";                 Expect = $true;  Desc = '结算两栏' },
-    @{ P = "$root\冒烟测试\norm-负-战斗中.png";                   Expect = $false; Desc = '战斗中(不应有结算按钮)' },
-    @{ P = "$root\冒烟测试\norm-负-选角页.png";                   Expect = $false; Desc = '选角页(不应有)' }
+    @{ P = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\norm-负-结算两栏.png";                 Expect = $true;  Desc = '结算两栏' },
+    @{ P = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\norm-负-战斗中.png";                   Expect = $false; Desc = '战斗中(不应有结算按钮)' },
+    @{ P = "C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\norm-负-选角页.png";                   Expect = $false; Desc = '选角页(不应有)' }
 )
 
 $fail = 0

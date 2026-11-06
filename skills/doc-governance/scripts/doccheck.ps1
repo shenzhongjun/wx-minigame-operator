@@ -116,13 +116,20 @@ foreach ($rule in $eventRules) {
   }
 }
 
-# --- 6. 运行截图超 5 天保留期（README §一 硬规则 2）---
+# --- 6. 运行截图超 5 天保留期（README §一 硬规则 2；被引用的标定/回归素材跳过，与 wxshotclean 同口径，2026-11-06 加）---
 $runDir = Join-Path $Root '测试图片集\运行截图'
 if (Test-Path $runDir) {
   $limit = (Get-Date).AddDays(-5)
-  foreach ($f in (Get-ChildItem -LiteralPath $runDir -File)) {
-    if ($f.LastWriteTime -lt $limit) {
-      Add-Issue ('测试图片集/运行截图/' + $f.Name) ('超 5 天保留期（' + $f.LastWriteTime.ToString('yyyy-MM-dd') + '）') '跑 wxshotclean.ps1 -Apply 清理（被脚本/文档引用的会自动跳过）'
+  $oldShots = @(Get-ChildItem -LiteralPath $runDir -File | Where-Object { $_.LastWriteTime -lt $limit })
+  if ($oldShots.Count -gt 0) {
+    $refText = ''
+    foreach ($rf in (Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.md, *.ps1)) {
+      if ($rf.FullName -match '\\backup\\|\\归档\\|\\.git\\') { continue }
+      $refText += [System.IO.File]::ReadAllText($rf.FullName)
+    }
+    foreach ($f in $oldShots) {
+      if ($refText.Contains($f.Name)) { continue }
+      Add-Issue ('测试图片集/运行截图/' + $f.Name) ('超 5 天保留期（' + $f.LastWriteTime.ToString('yyyy-MM-dd') + '）') '跑 wxshotclean.ps1 -Apply 清理'
     }
   }
 }

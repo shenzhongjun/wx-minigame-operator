@@ -4,11 +4,11 @@ param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $files = @(
-    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正1-雪地.jpg';      n = '正1雪地' },
-    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正2-酒馆菜单.jpg';  n = '正2酒馆菜单' },
-    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正3-雪地挂件.jpg';  n = '正3雪地挂件' },
-    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正4-街道烟花.jpg';  n = '正4街道烟花' },
-    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\礼包弹窗-新手礼包-勇士启程.jpg'; n = '真礼包弹窗' }
+    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正1-雪地.jpg';      n = '正1雪地' },
+    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正2-酒馆菜单.jpg';  n = '正2酒馆菜单' },
+    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正3-雪地挂件.jpg';  n = '正3雪地挂件' },
+    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正4-街道烟花.jpg';  n = '正4街道烟花' },
+    @{ p = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\礼包弹窗-新手礼包-勇士启程.jpg'; n = '真礼包弹窗' }
 )
 $predGold = { param($c) $c.R -ge 170 -and $c.G -ge 120 -and $c.B -le 140 -and ($c.R - $c.B) -ge 60 }
 $predRed  = { param($c) $c.R -ge 140 -and ($c.R - $c.G) -ge 60 -and ($c.R - $c.B) -ge 60 }

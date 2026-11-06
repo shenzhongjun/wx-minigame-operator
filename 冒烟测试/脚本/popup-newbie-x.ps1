@@ -26,7 +26,7 @@ function Get-Normalized([string]$path) {
     $g.Dispose(); $src.Dispose()
     return $dst
 }
-$bmp = Get-Normalized 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\礼包弹窗-新手礼包-勇士启程.jpg'
+$bmp = Get-Normalized 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\礼包弹窗-新手礼包-勇士启程.jpg'
 # 行分布：每行红像素数与该行红像素 x 范围（判定 X 形状与边界）
 for ($y=165; $y -le 260; $y++) {
     $minX=-1;$maxX=-1;$n=0

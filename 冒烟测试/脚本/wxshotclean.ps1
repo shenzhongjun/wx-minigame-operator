@@ -1,5 +1,5 @@
 ﻿# wxshotclean.ps1 — 清理「测试图片集\运行截图」里超过保留期的截图
-# 规则（2026-11-02 用户定版）：运行截图只留最近 5 天；回归图片永久保留，本脚本绝不碰。
+# 规则（2026-11-02 用户定版）：运行截图只留最近 5 天；回归图片/ 与 标定图片/ 永久保留，本脚本绝不碰。
 # 用法：默认只列清单不删除；确认后加 -Apply 才真删。
 #   例：powershell -ExecutionPolicy Bypass -File wxshotclean.ps1
 #       powershell -ExecutionPolicy Bypass -File wxshotclean.ps1 -Apply
@@ -27,13 +27,12 @@ if ($run -notmatch '运行截图$' -or $run -match '回归图片') {
 $limit = (Get-Date).AddDays(-$Days)
 
 # 保护闸：被任何脚本或文档按文件名引用的图，一律不动（它们是标定/回归素材，不是过程截图）
+# 2026-11-06 扩围：改扫全仓 *.md/*.ps1（排除 backup/归档/.git）。此前只扫 冒烟测试+开发文档，
+# 漏掉包内 coords.md 的引用，导致 金卡特权礼包弹窗-20261031.png 被误删（开发待办 #22）
 $refText = ''
-foreach ($d in @((Join-Path $root '冒烟测试\脚本'), (Join-Path $root '开发文档'))) {
-    if (Test-Path $d) {
-        foreach ($f in (Get-ChildItem $d -Recurse -File -Include *.ps1, *.md)) {
-            $refText += [System.IO.File]::ReadAllText($f.FullName)
-        }
-    }
+foreach ($f in (Get-ChildItem $root -Recurse -File -Include *.ps1, *.md)) {
+    if ($f.FullName -match '\\backup\\|\\归档\\|\\.git\\') { continue }
+    $refText += [System.IO.File]::ReadAllText($f.FullName)
 }
 
 $all   = Get-ChildItem $run -File

@@ -28,7 +28,7 @@ function Get-Normalized([string]$path) {
     $g.Dispose(); $src.Dispose()
     return $dst
 }
-$bmp = Get-Normalized 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\礼包弹窗-新手礼包-勇士启程.jpg'
+$bmp = Get-Normalized 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\礼包弹窗-新手礼包-勇士启程.jpg'
 "归一化完成"
 # 1) 左上角关闭红叉：搜索区 (110,120)-(280,300)，红/亮红像素聚类
 $minX=9999;$maxX=-1;$minY=9999;$maxY=-1;$n=0

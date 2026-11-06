@@ -9,16 +9,16 @@ $outDir = 'C:\Users\zhouyijie\WorkBuddy\游戏\冒烟测试'
 
 # 正样本（用户提供的4张主城图）+ 负样本（wx-verify 已归一化非主城图）
 $imgs = @(
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正1-雪地.jpg';  tag='正1雪地' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正2-酒馆菜单.jpg'; tag='正2酒馆菜单' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正3-雪地挂件.jpg'; tag='正3雪地挂件' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\town判据测试-正4-街道烟花.jpg'; tag='正4街道烟花' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\刷图-第1轮结算页-20261030-0117.png'; tag='负-结算两栏' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\刷图-第2轮关卡页3-20261030-0130.png'; tag='负-关卡详情' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\副本页网格采样-20261029-2358.png'; tag='负-副本页' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\刷图-第2轮失败-20261030-0136.png'; tag='负-战斗中' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\界面关闭测试-20261030-0002.png'; tag='负-副本页2' }
-    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\运行截图\d26_c2_relogin10_charsel.png'; tag='负-选角页' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正1-雪地.jpg';  tag='正1雪地' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正2-酒馆菜单.jpg'; tag='正2酒馆菜单' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正3-雪地挂件.jpg'; tag='正3雪地挂件' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\town判据测试-正4-街道烟花.jpg'; tag='正4街道烟花' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\刷图-第1轮结算页-20261030-0117.png'; tag='负-结算两栏' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\刷图-第2轮关卡页3-20261030-0130.png'; tag='负-关卡详情' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\副本页网格采样-20261029-2358.png'; tag='负-副本页' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\刷图-第2轮失败-20261030-0136.png'; tag='负-战斗中' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\界面关闭测试-20261030-0002.png'; tag='负-副本页2' }
+    @{ p='C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\标定图片\d26_c2_relogin10_charsel.png'; tag='负-选角页' }
 )
 
 # 探针区域与阈值（设计坐标，2026-10-31 二轮诊断定版）
