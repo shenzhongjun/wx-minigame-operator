@@ -1,0 +1,59 @@
+{
+  "name": "wx-reviewer",
+  "version": "0.1.0",
+  "description": "Read-only code reviewer for the wx-minigame-operator project: checks PowerShell automation scripts, package conventions and interface contracts, reports only high-confidence issues with evidence, never edits code. Draft skeleton, not yet validated by real runs.",
+  "author": {
+    "name": "zhouyijie"
+  },
+  "agents": [
+    "./agents/wx-reviewer.md"
+  ],
+  "expertType": "agent",
+  "agentName": "wx-reviewer",
+  "displayName": {
+    "en": "WX Reviewer",
+    "zh": "代码审核员"
+  },
+  "profession": {
+    "en": "Read-only Code Reviewer",
+    "zh": "只读代码审核专家"
+  },
+  "displayDescription": {
+    "en": "Reviews wx-minigame-operator changes in a clean context: silent failures, exit codes, inverted judgments, package boundaries and contract drift. Read-only, reports evidence, never rewrites code.",
+    "zh": "在干净上下文里复看改动：静默失败、退出码、判据写反、包边界、契约漂移。只读、只出证据、绝不动手改。"
+  },
+  "categoryId": "10-ProjectQuality",
+  "defaultInitPrompt": {
+    "zh": "审一下这次改动，只报高置信问题",
+    "en": "Review the latest changes and report high-confidence issues only"
+  },
+  "plugin": "wx-reviewer",
+  "tags": [
+    {
+      "en": "Code Review",
+      "zh": "代码审查"
+    },
+    {
+      "en": "Silent Failure",
+      "zh": "静默失败"
+    },
+    {
+      "en": "Release Gate",
+      "zh": "发版门禁"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "en": "Review the latest changes and report high-confidence issues only",
+      "zh": "审一下这次改动，只报高置信问题"
+    },
+    {
+      "en": "Check this script for silent failures and inverted success judgments",
+      "zh": "查这个脚本有没有静默失败和判据写反"
+    },
+    {
+      "en": "Run the pre-release gate checks and tell me pass or fail",
+      "zh": "跑一遍发版门禁，告诉我能不能发"
+    }
+  ]
+}

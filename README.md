@@ -25,8 +25,10 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 │  ├─ 实机留痕/          真机跑出来的原始记录
 │  └─ 交接/              工作交接文档，按时间排，是历史快照
 ├─ packages/              ← 专家包源码（唯一真相，见 §八）
-│  ├─ wx-minigame-operator/  主包：agents + SKILL.md + references + scripts
-│  └─ doc-governor/       文档治理员：agent 定义 + doc-governance skill + 3 脚本
+│  └─ wx-minigame-operator/  主包：agents + SKILL.md + references + scripts
+├─ skills/                ← 默认 AI 技能源码（唯一真相，装到 ~\.workbuddy\skills\ 生效）
+│  ├─ doc-governance/     文档治理：SKILL.md + two-tracks + docnew/doccheck/docrefs 3 脚本
+│  └─ wx-review/          只读代码审查：清单 + 置信度打分 + 输出格式（新会话使用）
 ├─ tools/
 │  └─ deploy.ps1          ← 发布脚本：packages/ → WorkBuddy 专家目录
 ├─ 归档/                  已完成的一次性产物（体系打磨总结、窗口简报、临时截图）
@@ -100,6 +102,7 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 | 内容 | 位置 | 进不进本仓 |
 |---|---|---|
 | 专家包源码 | `packages\<包名>\` | 进 |
+| 默认 AI 技能源码 | `skills\<技能名>\` | 进 |
 | 包外文档 | `开发文档\`、`归档\` 等 | 进（截图/备份/日志除外，见 `.gitignore`） |
 | 发布产物 | `~\.workbuddy\plugins\...\plugins\` | 不进，见 §八 |
 
@@ -111,7 +114,7 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 
 ## 七、谁来执行这些规则（2026-11-03 定）
 
-规则写在这里，但**不靠人记**——由专家 **`doc-governor`（文档治理员）** 执行，脚本在它的 `skills\doc-governance\scripts\`：
+规则写在这里，但**不靠人记**——由技能 **`doc-governance`（文档治理）** 执行（2026-11-06 起由原专家 doc-governor 并入技能形态，专家包退役归档），脚本在 `~\.workbuddy\skills\doc-governance\scripts\`（源码在仓内 `skills/doc-governance/`，改动后整目录复制过去）：
 
 | 脚本 | 干什么 |
 |---|---|
@@ -119,9 +122,9 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 | `doccheck.ps1` | 全仓体检：根目录散文件、命名/日期、活文档带日期、断链（正/反斜杠都认）、缺头注、运行截图超 5 天、图片英文名；0 违规才算完成 |
 | `docrefs.ps1` | 改名/移动前扫引用面，确认后统一替换（默认只扫不改） |
 
-**分工原则**：本文是规则唯一真相，`doc-governor` 只**指向**本文、不复述（复述就是第三份副本，必然漂移）。包内规则同理，唯一真相在 `管理新规.md`。
+**分工原则**：本文是规则唯一真相，`doc-governance` 技能只**指向**本文、不复述（复述就是第三份副本，必然漂移）。包内规则同理，唯一真相在 `管理新规.md`。
 
-**写文档、改名、归档之前，先找 `doc-governor`**；拿不准归哪儿的，让它停下问你，别自己猜。
+**写文档、改名、归档之前，先让 AI 加载 `doc-governance` 技能**；拿不准归哪儿的，让它停下问你，别自己猜。
 
 **对齐规则**：文档仓的提交信息里写「对应专家包版本 vX.Y.Z」，两个仓靠版本号对齐。`.gitignore` 已排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），因为基准丢了就等于没有回归。
 
@@ -143,8 +146,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
 # 2. 确认后发布
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
 
-# 3. 只发某一个包
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package doc-governor -Apply
+# 3. 只发主包
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package wx-minigame-operator -Apply
 ```
 
 发布时会在部署目录写 `.deployed.json`（版本 + git commit + 时间 + 文件数 + 内容哈希），**出问题能查到当时装的是哪一版**。
