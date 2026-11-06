@@ -198,7 +198,7 @@ function Confirm-WxForeground([IntPtr]$h, [string]$label = 'game') {
 }
 
 # ---- 最小窗口宽度守卫（2026-10-27 17:4x 用户定版）：客户区宽 < 800 判失败（exit 7 由调用方定）。
-#      依据：S≈0.609 (693x460) 实测 town/charsel OCR 全读空（数据见 tasks.md 17:3x 节），
+#      依据：S≈0.609 (693x460) 实测 town/charsel OCR 全读空，
 #      小窗判定不可靠，宁可停机。wxocr -Img 离线路径不受此限（不涉实时窗口）。----
 $WX_MIN_CLIENT_W = 800
 function Test-WxMinClientW([int]$clientW) {

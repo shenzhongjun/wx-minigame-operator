@@ -1,4 +1,4 @@
-﻿# wxrelogin.ps1 — 组合重登链 v1（2026-10-31，交接文档 §五待办2 落地）
+﻿# wxrelogin.ps1 — 组合重登链 v1（登录链唯一入口）
 # 流程：金弹窗处理(仅 POPUP_IDLE 自动点 700,513) → server OCR 轮询等登录页 → 点进入游戏(571,527)
 #       → charsel OCR 确认 → wxcharsel -Char N -StartGame → 终态轮询：POPUP_PACK 点红叉关闭 /
 #       TOWN_PAGE(三探针, v1.1.17) 即成功。B1(town OCR 背景 MISS) 已由三探针根治，本链终态=三探针权威。

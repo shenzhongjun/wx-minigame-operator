@@ -1,4 +1,4 @@
-﻿# wxdoclint.ps1 — skill 文档结构校验（2026-10-24 新增，配合 管理新规.md v2 第三节）
+﻿# wxdoclint.ps1 — skill 文档结构校验（开发侧维护工具，操作员不调用）
 # 用途：维护 SKILL.md / references 后运行，机器验证防臃肿规则是否守住。
 # 校验项：① SKILL.md 行数 ≤200（≥180 警戒）② 路由完整性：每个 references 档案（含 features/）
 #         必须在 SKILL.md 正文被提及 ③ 输出行数摘要。
@@ -43,7 +43,7 @@ if ($unrouted.Count -gt 0) {
   Write-Host "[OK  ] 路由完整性：references $($refFiles.Count) 个文件全部在 SKILL.md 有入口"
 }
 
-# --- 2.5 坐标泄漏检测（2026-10-28 用户定版，管理新规 一之二；WARN 不阻断，观察期后升格 FAIL） ---
+# --- 2.5 坐标泄漏检测（WARN 不阻断，观察期后升格 FAIL） ---
 # 唯一坐标入口=coords.md；非坐标文档（SKILL.md/game-mechanics/features）出现 (x,y) 坐标模式即告警。
 # 豁免行：删除线(~~)、含「作废/已删/旧坐标/旧值/历史」警示行、含 coords.md 指针语义行（见 coords/坐标见）。
 $leakFiles = @(Join-Path $base 'SKILL.md') + @(Get-ChildItem (Join-Path $base 'references') -Recurse -File -Filter '*.md' | Where-Object { $_.Name -in @('game-mechanics.md') -or $_.DirectoryName -like '*features' } | ForEach-Object { $_.FullName })

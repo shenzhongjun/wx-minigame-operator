@@ -56,12 +56,12 @@ function Invoke-WxGoldGuard {
     #   点完返回 REVIVE 而非 OK：调用方拿到后**必须重开自动战斗**，否则角色继续站桩连环死。
     if ($cls -eq "POPUP_REVIVE") {
         if (-not $AllowRevive) { return (New-WxGuardResult -Verdict "STOP" -Cls $cls) }
-        # ⚠ 2026-11-01 v1.1.27（开发侧待办 9）：原为 `$null = Invoke-WxClick ...`，返回值被丢弃。
+        # ⚠ 2026-11-01 v1.1.27：原为 `$null = Invoke-WxClick ...`，返回值被丢弃。
         #   点击被前台/最小窗守卫拒（ExitCode=7）或窗口丢失（ExitCode=1）时，原样返回 REVIVE，
         #   调用方以为"已复活"→ 去重开自动战斗 + **扣掉一次复活配额**，而角色还躺在地上。
         #   ⇒ 点击不成立时**不得**返回 REVIVE。
         # ⚠⚠ 但也不能判 STOP（2026-11-01 22:2x 用户当场纠正，我第一版就是错在这里）：
-        #   管理新规 §七 三档契约——「0=达成 / 2=未达成但画面干净可原地重试 / 其它=STOP」。
+        #   模块契约三档——「0=达成 / 2=未达成但画面干净可原地重试 / 其它=STOP」。
         #   点击被前台守卫拒是**暂时的、下一秒就可能恢复**（用户切窗口、窗口被抢焦点），
         #   属于「可原地重试」，绝不是「红线停机」。判 STOP 的后果是：挂机时前台被抢一下，
         #   整条 wxgrind 直接 exit 6 停掉——这是把自愈能力改没了。
@@ -80,7 +80,7 @@ function Invoke-WxGoldGuard {
         return (New-WxGuardResult -Verdict "STOP" -Cls $cls)
     }
 
-    # ⚠ 2026-11-01 v1.1.27（开发侧待办 9）：同上，点击返回值必须检查。
+    # ⚠ 2026-11-01 v1.1.27：同上，点击返回值必须检查。
     #   原来丢了返回值：守卫拒点（ExitCode=7，游戏不在前台且拉回失败）时仍返回 OK，
     #   调用方（wxgrind 段1/段3、wxrelogin 阶段4）会以为弹窗已消。
     # ⚠⚠ 但**不能**因为点击失败就判 STOP（用户 2026-11-01 22:2x 当场纠正）：

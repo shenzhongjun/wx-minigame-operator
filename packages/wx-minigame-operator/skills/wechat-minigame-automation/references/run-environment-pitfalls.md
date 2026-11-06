@@ -9,7 +9,7 @@
 - **会话 ExecutionPolicy=Restricted**：直接跑 .ps1 必报「禁止运行脚本」。一律子进程：`powershell -NoProfile -ExecutionPolicy Bypass -File <脚本> <参数>`。
 - **子进程必加 `-WindowStyle Hidden`**（2026-10-28 事故定版）：不加会弹出可见蓝色控制台，抢前台+遮挡游戏窗口 → OCR 读空、点击落空、用户被骚扰。
 - **WorkBuddy 工具层限制**（逻辑：AI 工具对「从工具 A 拉起解释器 B」有安全拦截；沙箱关闭后可能已消失）：
-  - PowerShell 工具里 `powershell` 不在 PATH（CommandNotFoundException）→ 用绝对路径 `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`；**2026-10-28 根治关闭：①用户 PATH 注册表已补该目录（新进程生效）；②包内 11 脚本 28 处裸 `& powershell` 子进程全部改为绝对路径字面量（fix-powershell-path-2026-10-28.ps1 批改，BOM/Parser 全过）——包内脚本从此不依赖 PATH，但 AI 工具会话内手动调用仍需绝对路径（宿主进程环境变量需重启才刷新）；**
+  - PowerShell 工具里 `powershell` 不在 PATH（CommandNotFoundException）→ 用绝对路径 `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`；包内脚本一律用绝对路径字面量拉子进程，不依赖 PATH；
   - Bash 工具里调 powershell 被拦（bypasses PowerShell security checks）→ 改用 PowerShell 工具；
   - PowerShell 工具里 `cmd /c` 被拦 → 用原生 PowerShell 语法；
   - `Start-Process` 指向系统解释器（LOLBin）被拦 → 只能用 `& powershell.exe -File ...` 调用形式。
@@ -17,7 +17,7 @@
 
 ## 2. 编码与语法（PS 5.1）
 
-- **任何 .ps1（含一次性脚本）落盘后、执行前必须双校验**：① BOM 前 3 字节=EF BB BF（无 BOM → 中文注释后代码行被吞 + 中文路径乱码，静默不报错）；② `Parser::ParseFile` 0 错误。不过不准跑（事件21）。
+- **任何 .ps1（含一次性脚本）落盘后、执行前必须双校验**：① BOM 前 3 字节=EF BB BF（无 BOM → 中文注释后代码行被吞 + 中文路径乱码，静默不报错）；② `Parser::ParseFile` 0 错误。不过不准跑（事件22）。
 - **补 BOM 唯一姿势**：`[IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p,[Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true))`；**严禁 `Get-Content -Raw` 回写**（ANSI 读固化乱码）。
 - `&&` / `||` 链式不可用（解析错误）→ `A; if ($?) { B }`。
 - `&*>` 全量重定向不可用（v1.1.10 冒烟实证）→ 分开 `>` 与 `2>&1`，或 `*>` 用于 -Command 内层。
@@ -25,8 +25,7 @@
 
 ## 3. 输出捕获（AI 工具层）
 
-- 执行管道行尾偶发孤立 `X` 字符 = 沙箱捕获伪影，非脚本输出，忽略。（2026-10-31 实测：子进程 stdout 回显与变量捕获均已正常，原「不回显/捕获为空」条目删除）
-  - **2026-11-01 实证闭环**：同一份 `wxdoclint` 输出，经工具层捕获显示 `coords.mdX` / `incidents.mdX` / 末尾孤立 `X`；改为脚本直写文件后由文件读取，**内容完全干净、一个 X 都没有**。结论：伪影产生于 AI 工具层的文本捕获，**脚本侧无解、也不必解**；机器解析用行首正则（如 `^STATE=`）不受影响，人眼忽略即可。同类症状不要再来回排查。
+- **行尾偶发孤立 `X` 字符 = 工具层文本捕获伪影，不是脚本输出，忽略即可。** 它可能粘在文件名后面（显示成 `coords.mdX`），别当成文件不存在。机器解析用行首正则（`^STATE=`）不受影响；同类症状不要来回排查——脚本侧无解，也不必解。
 
 ## 4. 桌面 / 窗口环境
 

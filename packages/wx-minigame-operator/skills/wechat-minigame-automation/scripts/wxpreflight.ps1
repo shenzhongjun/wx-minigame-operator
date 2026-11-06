@@ -1,4 +1,4 @@
-﻿# wxpreflight.ps1 — 开局协议预检（2026-10-24 新增，配合 SKILL.md §A）
+﻿# wxpreflight.ps1 — 开局协议预检（2026-10-24 新增，配合 agent 开局协议）
 # 用途：任务开始后、任何画面交互之前运行。校验 skill 档案齐全并打印各文件要点摘要，
 #       作为《开局自检报告》的硬凭证。退出码：0=全部就绪；1=有缺失（禁止开工）。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File wxpreflight.ps1
@@ -8,12 +8,13 @@ $base = Split-Path -Parent $PSScriptRoot   # skill 根目录（本脚本位于 s
 
 $required = @(
   'SKILL.md',
-  '管理新规.md',
-  'references\tasks.md',
   'references\coords.md',
+  'references\ui-map.md',
   'references\incidents.md',
   'references\game-mechanics.md',
-  'references\run-environment-pitfalls.md'
+  'references\run-environment-pitfalls.md',
+  'references\features\dungeon-runs.md',
+  'references\features\daily-claim.md',
   'assets\btn_auto_off.png',
   'assets\btn_auto_on.png'
 )

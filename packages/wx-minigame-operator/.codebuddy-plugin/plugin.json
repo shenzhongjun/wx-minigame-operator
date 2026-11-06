@@ -29,8 +29,8 @@
   "categoryId": "03-GameSpatial",
   "plugin": "wx-minigame-operator",
   "defaultInitPrompt": {
-    "zh": "按每日标准循环执行今天的任务",
-    "en": "Run today's tasks following the daily standard loop"
+    "zh": "按我下面的安排执行今天的任务",
+    "en": "Run today's tasks as I describe below"
   },
   "tags": [
     {
@@ -48,8 +48,8 @@
   ],
   "quickPrompts": [
     {
-      "zh": "按每日标准循环执行今天的任务",
-      "en": "Run today's tasks following the daily standard loop"
+      "zh": "按我下面的安排执行今天的任务",
+      "en": "Run today's tasks as I describe below"
     },
     {
       "zh": "登录并检查所有角色状态",
