@@ -16,7 +16,8 @@ $required = @(
   'references\features\dungeon-runs.md',
   'references\features\daily-claim.md',
   'assets\btn_auto_off.png',
-  'assets\btn_auto_on.png'
+  'assets\btn_auto_on.png',
+  'assets\btn_gear.png'
 )
 
 $missing = @()
