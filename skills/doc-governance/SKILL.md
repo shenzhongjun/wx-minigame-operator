@@ -55,8 +55,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docnew.ps1 -Type 留
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\doccheck.ps1
 ```
 
-查五类问题：根目录散文件、事件记录命名/日期格式、活文档误带日期、相对路径断链、事件记录缺头注。
+查七类问题：根目录散文件、事件记录命名/日期格式、活文档误带日期、相对路径断链、事件记录缺头注、运行截图超 5 天、图片无中文命名。
 输出 `文件 | 问题 | 建议`，有违规退出码 1。**这是唯一验收标准，0 违规才算完成。**
+
+⚠️ 超期截图的整改工具是 **`冒烟测试/脚本/wxshotclean.ps1`**（默认只列清单，`-Apply` 才删；被任何脚本/文档引用的图自动跳过，回归图片绝不碰）。**doccheck 的超期检查不认这个引用保护**——doccheck 报「超期」但 wxshotclean 跳过的，是被引用的标定素材，属两个工具的判定不一致（已知短板），不要硬删，报用户裁决是否迁入 `回归图片/`。
 
 ### `docrefs.ps1` — 引用面扫描 / 同步
 
