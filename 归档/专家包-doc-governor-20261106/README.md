@@ -1,3 +1,7 @@
+# Doc Governor（已退役归档）
+
+> **已被取代**：2026-11-06 用户裁决，agent 定义并入技能 `doc-governance`（源码 `skills/doc-governance/`，安装于 `~\.workbuddy\skills\doc-governance\`），本专家包退役归档，marketplace 部署已撤下。理由：agent md 与 SKILL.md 内容九成重复，纯技能形态足够，默认 AI 加载即可。
+
 # Doc Governor
 
 [TODO: 一句话描述]
