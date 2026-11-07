@@ -89,8 +89,8 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**，见 incidents 事件16） | `-Pid2` |
 | `wxpoke.ps1` | 轮盘保活戳（按下→拖→回→松；轮盘中心 210,558）。**⚠️ 2026-11-01 起废止，各链路不再调用**：poke 无法重置挂机计时（10-26 实锤，戳了照样弹），战斗中点它没反应，非战斗场景也无必要。仅保留作人工工具；防掉线请靠挂机弹窗自动处置 | `-Pid2 -CX/-CY/-DX/-DY` |
 | `wxautostate.ps1` | 按钮状态判定器（模板匹配核心，-Img 离线；UNKNOWN 且该区有文字时自动调 wxocr autobtn 任务 OCR 兜底，`-NoOcr` 关闭） | `-Pid2 -Img -NoOcr` |
-| `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/Jaccard；交互脚本全部 dot-source，禁再复制样板 | 改后须回归验证（开发侧） |
-| `_wxcore.ps1` | **同进程模块库（2026-10-31 模块化）**：`Invoke-WxProbe`（状态探针）/ `Invoke-WxPopup`（弹窗分类）/ `Invoke-WxOcr`（OCR）/ `Invoke-WxClick`（点击）的函数本体，只返回对象不打印文本。链路 dot-source 后直接调函数，**不再起子进程**；`wxprobe/wxpopup/wxocr/wxclick` 四个 .ps1 已降为薄壳。**⚠️ OCR 引擎在进程内缓存，是全项目最大性能点：单次 3s→0.25s**（原实现每次子进程都重建 OcrEngine 加载中文模型约 2s；注释里的「250ms」只是识别本身）。区域/阈值/判定顺序/Steps 语法与原脚本逐字一致 | 改任一函数须同步核对对应薄壳 |
+| `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/Jaccard；交互脚本全部 dot-source，禁再复制样板 | — |
+| `_wxcore.ps1` | **同进程模块库（2026-10-31 模块化）**：`Invoke-WxProbe`（状态探针）/ `Invoke-WxPopup`（弹窗分类）/ `Invoke-WxOcr`（OCR）/ `Invoke-WxClick`（点击）的函数本体，只返回对象不打印文本。链路 dot-source 后直接调函数，**不再起子进程**；`wxprobe/wxpopup/wxocr/wxclick` 四个 .ps1 已降为薄壳。**⚠️ OCR 引擎在进程内缓存（性能关键，勿改为每次重建）**。区域/阈值/判定顺序/Steps 语法与原脚本逐字一致 | — |
 | `_wxflow.ps1` | **策略层**：回答「拿到这个状态该怎么办」，与 `_wxcore`（回答「画面是什么状态」）分层。含 ①`Invoke-WxGoldGuard` 金弹窗处置（分类 → 按需点确定 → 可选复验登录页），返回 `Verdict`=OK/NONE/LOGIN/STOP，不自判探针，`-Cls` 可传已知分类；②`Wait-WxState` 等状态状态机，返回 `Result`=OK/TIMEOUT/ERR/LOGIN/GOLD/STAMINA，内置 GOLD 与体力弹窗三连确认（过滤瞬时误报）、UNKNOWN 十连全量深探、超时 | 依赖先 dot-source `_wxcommon` + `_wxcore` |
 | `wxregress.ps1` | 离线回归测试（**开发侧工具，操作员不调用**） | `-Manifest -ImgDir` |
 | `wxwhitebox.ps1` | 白色像素包围盒诊断（模板文字区重标定用，杜绝目测缩放图） | `-Img -X0..` |

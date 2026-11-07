@@ -113,7 +113,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docrefs.ps1 -Pattern
 
 | 场景 | 规矩 |
 |---|---|
-| 写 `.ps1` | **必须 UTF-8 带 BOM**（前 3 字节 EF BB BF），无 BOM 在 PowerShell 5.1 下会中文乱码 + 伪语法错误。改完必须用 `Parser::ParseFile` 验 0 错误。补 BOM 用字节拼接，**禁止 `Get-Content` 再写回**（会固化乱码） |
+| 写 `.ps1` | BOM+Parser 双校验与补 BOM 归技能 `wx-dev`（`devbom.ps1` 一条命令出结论），此处不重复 |
 | 写 `.md` | UTF-8 **无 BOM** |
 | 跑 `.ps1` | WorkBuddy 会话默认 Restricted，直接 `& x.ps1` 会报「禁止运行脚本」。一律 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <绝对路径>` |
 | 删文件 | 系统回收站对中文路径会报 `trash-failed`，且**失败时不删**（安全）。大批量清理改用 `find -delete` 并先 `-print` 数一遍 |

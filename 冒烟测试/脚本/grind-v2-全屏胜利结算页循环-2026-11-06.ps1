@@ -1,4 +1,4 @@
-param([int]$Pid2 = 19420, [int]$Rounds = 8, [int]$SettleWait = 100)
+﻿param([int]$Pid2 = 19420, [int]$Rounds = 8, [int]$SettleWait = 100)
 
 # Out-of-package loop for the full-screen "battle victory" settlement variant.
 # wxgrind's retry autoscan drifts onto reward tiles when that panel is present,
