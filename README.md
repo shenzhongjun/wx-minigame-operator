@@ -29,7 +29,8 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 │  └─ wx-minigame-operator/  主包：agents + SKILL.md + references + scripts
 ├─ skills/                ← 默认 AI 技能源码（唯一真相，装到 ~\.workbuddy\skills\ 生效）
 │  ├─ doc-governance/     文档治理：SKILL.md + two-tracks + docnew/doccheck/docrefs 3 脚本
-│  └─ wx-review/          只读代码审查：清单 + 置信度打分 + 输出格式（新会话使用）
+│  ├─ wx-review/          只读代码审查：清单 + 置信度打分 + 输出格式（新会话使用）
+│  └─ wx-dev/             开发执行：四步流水线 + 发版详单 + 验证策略（唯一可写 packages/ 源码的形态）
 ├─ tools/
 │  └─ deploy.ps1          ← 发布脚本：packages/ → WorkBuddy 专家目录
 ├─ 归档/                  已完成的一次性产物（体系打磨总结、窗口简报、临时截图）
