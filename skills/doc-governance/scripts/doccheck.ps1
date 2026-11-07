@@ -34,24 +34,48 @@ foreach ($f in (Get-ChildItem -LiteralPath $Root -File -Filter *.md)) {
   }
 }
 
-# --- 2. 事件记录目录：前缀 + YYYY-MM-DD ---
+# --- 2. 事件记录目录：前缀 + YYYY-MM-DD；新方案另带未落地/已落地状态 ---
+# README §四 状态命名规则生效前的 11 份存量方案只读豁免；新增旧式命名不在豁免内。
+$legacySchemeNames = @(
+  '优化方案-模块化拼接与wxlogin退役-2026-10-31.md',
+  '方案-wxgrind模块化-2026-11-01.md',
+  '方案-审核员专家包借鉴对照-2026-11-03.md',
+  '方案-专家团队搭建-2026-11-03.md',
+  '优化方案-商城领奖链路与假刷完加固-2026-11-06.md',
+  '方案-操作员使用侧与开发侧分离整改-2026-11-06.md',
+  '方案-发布即生效-安装副本自动同步-2026-11-07.md',
+  '方案-专家包技能注册漂移排查与修复-2026-11-07.md',
+  '方案-发布即生效修订-不做版本对齐-2026-11-07.md',
+  '方案-开发岗形态-技能而非专家-2026-11-07.md',
+  '方案-文档单一归属整改-BOM校验与开发侧内容迁移-2026-11-07.md'
+)
 $eventRules = @(
   [pscustomobject]@{ Dir = '开发文档\实机留痕'; Prefix = '留痕-'; Pattern = '^留痕-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\交接'; Prefix = '工作交接文档-wx-minigame-operator-'; Pattern = '^工作交接文档-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\代码审查'; Prefix = '代码审查-'; Pattern = '^代码审查-.+-\d{4}-\d{2}-\d{2}\.md$' },
-  [pscustomobject]@{ Dir = '开发文档\方案设计'; Prefix = '方案-'; Pattern = '^(方案|优化方案)-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\方案设计'; Prefix = '方案-'; Pattern = '^方案-.+-(未落地|已落地)-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\接口规范'; Prefix = '接口契约-'; Pattern = '^(接口契约-.+-\d{4}-\d{2}-\d{2}|模块清单与固化规范-\d{4}-\d{2}-\d{2})\.md$' }
 )
 
 foreach ($rule in $eventRules) {
   $d = Join-Path $Root $rule.Dir
   if (-not (Test-Path $d)) { continue }
+  $isScheme = $rule.Dir -eq '开发文档\方案设计'
   foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
+    if ($isScheme -and $legacySchemeNames -contains $f.Name) { continue }
     if ($f.Name -match $rule.Pattern) { continue }
     $fixed = Fix-DateFormat $f.Name
-    if ($fixed -notlike ($rule.Prefix + '*')) { $fixed = $rule.Prefix + $fixed }
+    if ($isScheme) {
+      $fixed = $fixed -replace '^优化方案-', '方案-'
+      if ($fixed -notlike '方案-*') { $fixed = '方案-' + $fixed }
+      $fixed = [regex]::Replace($fixed, '-(未落地|已落地)(?=-\d{4}-\d{2}-\d{2}\.md$)', '')
+      $fixed = [regex]::Replace($fixed, '-\d{4}-\d{2}-\d{2}\.md$', '-未落地$&')
+    } elseif ($fixed -notlike ($rule.Prefix + '*')) {
+      $fixed = $rule.Prefix + $fixed
+    }
     $rel = ($rule.Dir + '\' + $f.Name).Replace('\', '/')
-    Add-Issue $rel '事件记录命名不符（前缀/日期格式）' ("改名 → " + $fixed)
+    $problem = if ($isScheme) { '方案命名不符（须带未落地/已落地状态）' } else { '事件记录命名不符（前缀/日期格式）' }
+    Add-Issue $rel $problem ("改名 → " + $fixed)
   }
 }
 

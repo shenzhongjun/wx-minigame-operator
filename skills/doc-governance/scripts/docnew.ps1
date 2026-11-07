@@ -93,7 +93,7 @@ switch ($Type) {
   }
   '方案' {
     $dir = '开发文档\方案设计'
-    $name = "方案-$Topic-$date.md"
+    $name = "方案-$Topic-未落地-$date.md"
     $body = @(
       "# 方案 · $Topic · $date",
       '',
