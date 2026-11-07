@@ -82,7 +82,7 @@ foreach ($rule in $eventRules) {
 # --- 3. 活文档目录：不带日期、固定名 ---
 $liveRules = @(
   [pscustomobject]@{ Dir = '开发文档\待办'; Allow = @('待办清单.md') },
-  [pscustomobject]@{ Dir = '开发文档\版本史'; Allow = @('版本详录.md') },
+  [pscustomobject]@{ Dir = '开发文档\历史'; Allow = @('版本详录.md', '开发历史-wx-minigame-operator.md') },
   [pscustomobject]@{ Dir = '开发文档'; Allow = @('开发文档-wx-minigame-operator.md') }
 )
 
