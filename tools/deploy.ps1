@@ -166,6 +166,41 @@ foreach ($u in ($units | Where-Object { $_.Type -eq '专家包' })) {
   }
 }
 
+# --- 已安装副本（cache）漂移检测（只读，2026-11-07 增）---
+# 技能注册按 installed_plugins.json 的 installPath 解析（cache 目录）；deploy 只写 marketplace 部署目录，
+# 两处不一致 = 会话加载的仍是旧安装副本（2026-11-07 实锤过一轮）。这里只报不修：
+# 刷新要靠专家中心的更新/重装动作，由客户端重新解包，不属于本脚本的写入范围。
+$ipFile = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $Target))) 'installed_plugins.json'
+if (Test-Path $ipFile) {
+  $marketName = Split-Path -Leaf (Split-Path -Parent $Target)
+  try { $ip = Get-Content -LiteralPath $ipFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $ip = $null }
+  if ($ip) {
+    foreach ($u in ($units | Where-Object { $_.Type -eq '专家包' })) {
+      try {
+        $e = @($ip.plugins.("$($u.Name)@$marketName"))[0]
+        if (-not $e -or -not $e.installPath) { continue }
+        if (-not (Test-Path -LiteralPath $e.installPath)) {
+          Write-Host "[WARN] $($u.Name)：已安装副本目录不存在（$($e.installPath)），可能已卸载或从未安装" -ForegroundColor Yellow
+          continue
+        }
+        $mA = Get-Manifest $u.Dst
+        $mB = Get-Manifest $e.installPath
+        $drift = 0
+        foreach ($k in $mA.Keys) { if (-not $mB.ContainsKey($k) -or $mB[$k] -ne $mA[$k]) { $drift++ } }
+        foreach ($k in $mB.Keys) { if ($k -match '^\.in_use\\') { continue }; if (-not $mA.ContainsKey($k)) { $drift++ } }
+        if ($drift -gt 0) {
+          Write-Host "[WARN] $($u.Name)：已安装副本（$($e.version)，$($e.installPath)）与发布目录不一致（$drift 处）" -ForegroundColor Yellow
+          Write-Host "       会话实际加载的是已安装副本；请到专家中心更新/重装该专家，让客户端重新解包后再发任务" -ForegroundColor Yellow
+        } else {
+          Write-Host "[OK] $($u.Name)：已安装副本与发布目录一致（$($e.version)）" -ForegroundColor Green
+        }
+      } catch { }
+    }
+  }
+} else {
+  Write-Host "[INFO] 未找到 $ipFile，跳过已安装副本检查" -ForegroundColor DarkGray
+}
+
 if ($script:blocked) { Write-Host '[BLOCK] 有阻塞项，未执行复制' -ForegroundColor Red; exit 2 }
 
 if (-not $Apply) {

@@ -15,7 +15,7 @@ description: wx-minigame-operator 项目的文档治理技能（管包外仓 + �
 ## 0. 开局自检（每次会话第一次动手前跑）
 
 1. **两个项目根是否存在**：`Test-Path` 两个路径。缺一个 → 直接报用户，不要猜新位置。
-2. **规则文件是否存在**：包外 `README.md`、包内 `管理新规.md`。缺 → 报用户，不要凭记忆补规则。
+2. **规则文件是否存在**：包外 `README.md`、包外主档（`开发文档/开发文档-wx-minigame-operator.md` §12，原包内 `管理新规.md` 2026-11-06 迁入此处）。缺 → 报用户，不要凭记忆补规则。
 3. **跑一遍体检**：`doccheck.ps1`，把当前违规数报给用户，作为本次工作的基线。
 
 **脚本路径别靠猜**：本 skill 根目录已知，所有脚本用 `Join-Path <skill根> 'scripts\docnew.ps1'` 拼绝对路径，不要假设当前工作目录。
@@ -25,7 +25,7 @@ description: wx-minigame-operator 项目的文档治理技能（管包外仓 + �
 | 位置 | 路径 | 规则唯一真相 |
 |---|---|---|
 | 包外仓（项目根） | `C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator` | 仓根 `README.md` |
-| 包内专家包 | `C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | `skills\wechat-minigame-automation\管理新规.md` |
+| 包内专家包 | `C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 包内治理规则在包外主档 §12（原 `管理新规.md`，2026-11-06 迁出包内）；包内自身规则内聚于 SKILL.md 与 agent 文件 |
 
 **动谁就读谁那份规范，不读不动手。** 两套体系的差别与易错点见 `references/two-tracks.md`。
 
@@ -80,9 +80,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docrefs.ps1 -Pattern
 <包内>\skills\wechat-minigame-automation\scripts\wxdoclint.ps1
 ```
 
-包内文档增删还要同步 `管理新规.md` 的「文件分工与唯一入口」表——这是包内既有规则，以该文件为准。
+包内文档增删还要同步主档 §12 的「文件分工与唯一入口」表（原 `管理新规.md`，2026-11-06 迁入主档）——以主档为准。
 
-⚠️ **`wxdoclint` 只管结构和路由，不查命名**。包内文件名对不对，得人工对照 `管理新规.md` 的分工表看，别以为跑过 lint 就万事大吉。
+⚠️ **`wxdoclint` 只管结构和路由，不查命名**。包内文件名对不对，得人工对照主档 §12 的分工表看，别以为跑过 lint 就万事大吉。
 
 ## 4. 四个标准动作
 
