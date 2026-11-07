@@ -25,6 +25,7 @@ description: wx-minigame-operator 项目的开发执行技能。当用户要修 
 
 - **只改 `packages/<包名>/` 和 `skills/<技能名>/` 源码**。部署目录只写不改——改了会被下次发布覆盖，不会有人提醒。
 - 改 `_wxcommon` / `_wxcore` 公共库 → 影响面=全链路，回归全跑；改 `_wxcore` 任一函数 → 同步核对对应薄壳（wxprobe/wxpopup/wxocr/wxclick）行为一致。
+- 写码坑（PS 5.1 语法/编码/补 BOM）见 `references/coding-pitfalls.md`；模块固化规范与验收判据见 `references/coding-rules.md`。
 - `.ps1` 落盘双校验（硬性，无例外）：UTF-8 带 BOM（前 3 字节 EF BB BF）+ `Parser::ParseFile` 验 0 错误。**新脚本落盘即跑 `scripts/devbom.ps1 -Path <文件>` 单件校验；一批改完跑全仓体检**；缺 BOM 用 `devbom.ps1 -Path <文件> -FixBom` 字节级补，禁止 `Get-Content` 再写回（会固化乱码）。
 - 跑 `.ps1` 一律 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <绝对路径>`（会话默认 Restricted）。
 - 改动涉及涉钱/账号安全逻辑 → 停手先问用户，不带疑问上线。
