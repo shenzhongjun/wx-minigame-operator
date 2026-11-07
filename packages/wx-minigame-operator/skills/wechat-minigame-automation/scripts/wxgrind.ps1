@@ -118,12 +118,12 @@ for ($i = 1; $i -le $Rounds; $i++) {
     $entered = $false
     #    注意：用 for 而非 foreach (1..$RetryAttempts)——PS 的 1..0 会展开成 (1,0) 两元素，
     #    传 0 反而点两次。for 在 <=0 时天然不循环，直接落到 exit 2。
-    # 进图判定（2026-11-07 修正原否定式判据）：正向白名单——只有探针认出战斗画面
-    #   （AUTO_ON/AUTO_OFF，判据=齿轮单态模板 或 自动按钮双态差值，_wxcore 固化）才算真正进图。
-    #   GOLD_DIALOG/STAMINA_POP 是进图瞬间被弹窗压屏，交段3守卫处置（与原逻辑一致）。
-    #   UNKNOWN/登录页/加载中/遮挡都不算进图——继续轮询到超时，exit 2 交编排层重试。
-    $enterOk     = @('AUTO_ON','AUTO_OFF')
-    $enterHandle = @('GOLD_DIALOG','STAMINA_POP')
+    # 进图判定（2026-11-08 用户定版）：只认战斗画面本身——探针认出 AUTO_ON/AUTO_OFF
+    #   （判据=齿轮单态模板 或 自动按钮双态差值，_wxcore 固化）才算进图。
+    #   弹窗不算进图：进图瞬间没有礼包弹窗（用户实测），GOLD_DIALOG/STAMINA_POP 不是「已进入」的证据。
+    #   UNKNOWN/登录页/加载中/遮挡/弹窗一律继续轮询，EnterWaitSec 内等不到战斗画面就 exit 2。
+    #   STAMINA_POP 属真停机条件，探到立即 exit 5，不陪跑超时。
+    $enterOk = @('AUTO_ON','AUTO_OFF')
     for ($attempt = 1; $attempt -le $RetryAttempts; $attempt++) {
         $rc = Resolve-WxRetryCoords -Pid2 $Pid2 -EnableScan:$AutoRetry -FallbackX $RetryX -FallbackY $RetryY
         if ($rc.Err) { Write-Host "retry scan: $($rc.Err)" }
@@ -131,27 +131,18 @@ for ($i = 1; $i -le $Rounds; $i++) {
         "round ${i}: click retry (attempt $attempt/$RetryAttempts, target=$($rc.X),$($rc.Y)$(if ($rc.Auto) { ' (auto)' } else { '' }))"
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
         $t = 0; $st = Invoke-ProbeHeal
-        while ((($enterOk + $enterHandle) -notcontains $st) -and ($t -lt $EnterWaitSec)) {
+        while (($enterOk -notcontains $st) -and ($t -lt $EnterWaitSec)) {
+            if ($st -eq "STAMINA_POP") { "STOP: stamina popup"; exit 5 }
             Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal
         }
-        if (($enterOk + $enterHandle) -contains $st) { $entered = $true; break }
+        if ($enterOk -contains $st) { $entered = $true; break }
         "round ${i}: not entered after attempt $attempt (state=$st, waited ${t}s)"
     }
     if (-not $entered) { "STOP: retry click not entered ($RetryAttempts attempt(s), round $i) -> exit 2 (交编排层重试)"; exit 2 }
     # 3) 入场确认 + 自动战斗
     "round ${i}: entered, state=$st"
+    # 进图后 $st 只可能是 AUTO_ON/AUTO_OFF；弹窗处置统一归等结算状态机（GOLD 三连 + 守卫单源）。
     if ($st -eq "ERR") { "STOP: probe error after enter"; exit 9 }
-    if ($st -eq "GOLD_DIALOG") {
-        # 入场即 GOLD：多为挂机弹窗压屏（wxpoke 无法重置挂机计时，2026-10-26 实锤）。
-        # 2026-11-01 P3：与段1 共用单源守卫，逻辑完全一致（原先此处重复写了一遍三连+分流）。
-        $g = Invoke-WxGoldGuard -Pid2 $Pid2 -VerifyLogin
-        if ($g.Verdict -eq "LOGIN") { "STOP: kicked to login page (exit 7)"; exit 7 }
-        if ($g.Verdict -ne "OK" -and $g.Verdict -ne "NONE") { "STOP: gold dialog after enter, cls=$($g.Cls)"; exit 6 }
-        $st = Invoke-ProbeHeal
-        "round ${i}: after guard state=$st"
-        if ($st -eq "ERR") { "STOP: probe error after enter"; exit 9 }
-    }
-    if ($st -eq "STAMINA_POP") { "STOP: stamina popup after enter"; exit 5 }
     # 3.5) 自动战斗确保（v1.1.12 起唯一入口=wxautoensure，OCR 单判据；旧模板 gated 路径退役——
     #      其布局常量/锚点已被 v1.1.10/11 两次变更甩下，wxprobe AUTO 态仅存诊断用途）。
     #      无条件每场必调：ON 优先判定（已开 ~1s 返回 0 点击），不再依赖 probe AUTO_OFF 触发。
