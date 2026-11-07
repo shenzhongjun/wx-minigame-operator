@@ -187,7 +187,7 @@ if (Test-Path $ipFile) {
         $mB = Get-Manifest $e.installPath
         $drift = 0
         foreach ($k in $mA.Keys) { if (-not $mB.ContainsKey($k) -or $mB[$k] -ne $mA[$k]) { $drift++ } }
-        foreach ($k in $mB.Keys) { if ($k -match '^\.in_use\\') { continue }; if (-not $mA.ContainsKey($k)) { $drift++ } }
+        foreach ($k in $mB.Keys) { if ($k -match '^\.in_use\\' -or $k -match '^\.(deployed\.json|pending-preview-session|created-by-session)$') { continue }; if (-not $mA.ContainsKey($k)) { $drift++ } }
         if ($drift -gt 0) {
           Write-Host "[WARN] $($u.Name)：已安装副本（$($e.version)，$($e.installPath)）与发布目录不一致（$drift 处）" -ForegroundColor Yellow
           Write-Host "       会话实际加载的是已安装副本；请到专家中心更新/重装该专家，让客户端重新解包后再发任务" -ForegroundColor Yellow
