@@ -23,7 +23,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
 
 - 期望输出：货架与已安装副本两行 `[OK]` + 逐文件哈希自检通过。
 - `-Apply` 会同时写「货架」（marketplace）和「已安装副本」（cache 的 installPath，台账只读不改），发布即生效。
-- 三条安全闸（部署目录被手改会拦、链接位置直接拒、版本不齐只记 INFO）详见 README §八，被拦住别硬推，先报用户。
+- `-Apply` 镜像前有路径守卫：目标必须在插件缓存根下、不能是链接、不能与源码或货架重合；版本不齐只记 `[INFO]`。被 `[BLOCK]` 拦下别硬推，先报用户。
 
 ## 4. 发布后复查
 

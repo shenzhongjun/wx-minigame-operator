@@ -118,6 +118,12 @@ for ($i = 1; $i -le $Rounds; $i++) {
     $entered = $false
     #    注意：用 for 而非 foreach (1..$RetryAttempts)——PS 的 1..0 会展开成 (1,0) 两元素，
     #    传 0 反而点两次。for 在 <=0 时天然不循环，直接落到 exit 2。
+    # 进图判定（2026-11-07 修正原否定式判据）：正向白名单——只有探针认出战斗画面
+    #   （AUTO_ON/AUTO_OFF，判据=齿轮单态模板 或 自动按钮双态差值，_wxcore 固化）才算真正进图。
+    #   GOLD_DIALOG/STAMINA_POP 是进图瞬间被弹窗压屏，交段3守卫处置（与原逻辑一致）。
+    #   UNKNOWN/登录页/加载中/遮挡都不算进图——继续轮询到超时，exit 2 交编排层重试。
+    $enterOk     = @('AUTO_ON','AUTO_OFF')
+    $enterHandle = @('GOLD_DIALOG','STAMINA_POP')
     for ($attempt = 1; $attempt -le $RetryAttempts; $attempt++) {
         $rc = Resolve-WxRetryCoords -Pid2 $Pid2 -EnableScan:$AutoRetry -FallbackX $RetryX -FallbackY $RetryY
         if ($rc.Err) { Write-Host "retry scan: $($rc.Err)" }
@@ -125,11 +131,11 @@ for ($i = 1; $i -le $Rounds; $i++) {
         "round ${i}: click retry (attempt $attempt/$RetryAttempts, target=$($rc.X),$($rc.Y)$(if ($rc.Auto) { ' (auto)' } else { '' }))"
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
         $t = 0; $st = Invoke-ProbeHeal
-        while ($st -eq "SETTLE_PAGE" -and $t -lt $EnterWaitSec) {
+        while ((($enterOk + $enterHandle) -notcontains $st) -and ($t -lt $EnterWaitSec)) {
             Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal
         }
-        if ($st -ne "SETTLE_PAGE") { $entered = $true; break }
-        "round ${i}: still settle after attempt $attempt (waited ${EnterWaitSec}s)"
+        if (($enterOk + $enterHandle) -contains $st) { $entered = $true; break }
+        "round ${i}: not entered after attempt $attempt (state=$st, waited ${t}s)"
     }
     if (-not $entered) { "STOP: retry click not entered ($RetryAttempts attempt(s), round $i) -> exit 2 (交编排层重试)"; exit 2 }
     # 3) 入场确认 + 自动战斗

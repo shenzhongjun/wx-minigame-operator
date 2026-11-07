@@ -30,7 +30,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 ## 执行规则
 
 1. **坐标一律是设计坐标（基准 1138×708），详见 coords.md（权威表述唯一版本）**。禁止把 Read 显示图上量出的像素直接当点击坐标——显示的截图是缩放图，缩放比例随窗口大小变化，不是固定值；换算一律走函数严禁手算（见 §0 客户区结构）。
-2. **自动战斗开启唯一入口=wxautoensure.ps1（OCR 单判据，v1.1.12 起全链统一）**：OCR 读左上角按钮文字（区域/锚点见 coords.md「自动战斗按钮」节）。文字=「自动战斗」=还没开（OFF），点锚点开启；文字=「取消自动」=已开（ON），别碰；读不出来（多半是转场黑屏）继续轮询。点完必须重读验证已变 ON；ON 优先判定，绝不把已开的点关。超时或点击超 3 次 → FAIL 截图人工核对。自动战斗与血量、白字 tip、按钮底色零关系（事件10/11，见 incidents.md）。同角色登录期间换图保持，切角色必重置。wxclick 的 auto/autonow 步骤=内部委托 wxautoensure（FAIL 整体 exit 3，语义不变）；**旧模板匹配 gated 循环已退役**：wxautostate 与 wxprobe 的 AUTO_ON/AUTO_OFF 输出态仅存诊断用途（wxautostate 消费方=wxrecrop/wxregress 离线）；**但 wxprobe 全量模式以「战斗按钮可见」作结算门控（区分塔页红月），属现役——`wxrelogin`/`wxcharsel` 的起点判定走全量在用**。
+2. **自动战斗开启唯一入口=wxautoensure.ps1（OCR 单判据，v1.1.12 起全链统一）**：OCR 读左上角按钮文字（区域/锚点见 coords.md「自动战斗按钮」节）。文字=「自动战斗」=还没开（OFF），点锚点开启；文字=「取消自动」=已开（ON），别碰；读不出来（多半是转场黑屏）继续轮询。点完必须重读验证已变 ON；ON 优先判定，绝不把已开的点关。超时或点击超 3 次 → FAIL 截图人工核对。自动战斗与血量、白字 tip、按钮底色零关系（事件10/11，见 incidents.md）。同角色登录期间换图保持，切角色必重置。wxclick 的 auto/autonow 步骤=内部委托 wxautoensure（FAIL 整体 exit 3，语义不变）；**旧模板匹配 gated 循环已退役**：wxautostate 与 wxprobe 的 AUTO_ON/AUTO_OFF 输出态仅存诊断用途（wxautostate 消费方=wxrecrop 离线）；**但 wxprobe 全量模式以「战斗按钮可见」作结算门控（区分塔页红月），属现役——`wxrelogin`/`wxcharsel` 的起点判定走全量在用**。
 3. 「开启冥渊」点击后必须确认按钮文字已变「冥渊模式」。
 4. 重登/重开后选中角色**重置为第1个**（事件5）；同会话再进选角页则停在「上次选中角色所在屏」（2026-10-27 实证）。选中态 OCR 判不了——选卡一律走 wxcharsel 幂等双击。
 5. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（坐标见 `coords.md`「死亡弹窗」行；已授权）。**统一口径：最多复活两次；复活两次仍打不过 = 任务安排有问题，停手上报用户。**
@@ -92,7 +92,6 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/Jaccard；交互脚本全部 dot-source，禁再复制样板 | — |
 | `_wxcore.ps1` | **同进程模块库（2026-10-31 模块化）**：`Invoke-WxProbe`（状态探针）/ `Invoke-WxPopup`（弹窗分类）/ `Invoke-WxOcr`（OCR）/ `Invoke-WxClick`（点击）的函数本体，只返回对象不打印文本。链路 dot-source 后直接调函数，**不再起子进程**；`wxprobe/wxpopup/wxocr/wxclick` 四个 .ps1 已降为薄壳。**⚠️ OCR 引擎在进程内缓存（性能关键，勿改为每次重建）**。区域/阈值/判定顺序/Steps 语法与原脚本逐字一致 | — |
 | `_wxflow.ps1` | **策略层**：回答「拿到这个状态该怎么办」，与 `_wxcore`（回答「画面是什么状态」）分层。含 ①`Invoke-WxGoldGuard` 金弹窗处置（分类 → 按需点确定 → 可选复验登录页），返回 `Verdict`=OK/NONE/LOGIN/STOP，不自判探针，`-Cls` 可传已知分类；②`Wait-WxState` 等状态状态机，返回 `Result`=OK/TIMEOUT/ERR/LOGIN/GOLD/STAMINA，内置 GOLD 与体力弹窗三连确认（过滤瞬时误报）、UNKNOWN 十连全量深探、超时 | 依赖先 dot-source `_wxcommon` + `_wxcore` |
-| `wxregress.ps1` | 离线回归测试（**开发侧工具，操作员不调用**） | `-Manifest -ImgDir` |
 | `wxwhitebox.ps1` | 白色像素包围盒诊断（模板文字区重标定用，杜绝目测缩放图） | `-Img -X0..` |
 | `wxenumwin.ps1` | 枚举进程全部可见窗口（标题/客户区/原点）——多窗口/尺寸异常排查 | `-Pid2` |
 | `wxpopup.ps1` | **弹窗分类器 v2（OCR 化，薄壳，主体在 `_wxcore` 的 `Invoke-WxPopup`）**：金确定钮守卫+正文带 OCR（区域见 coords.md「弹窗」行）关键字分类——挂机(可点确定)/顶号(红线停)/扩展券(只点取消)/羽毛复活(可点确定)/无/未知(红线停)；v1 像素模板退役（正文位置浮动即全灭，2026-10-27 实战） | `-Pid2 -Img` |

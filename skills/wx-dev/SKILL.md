@@ -31,7 +31,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 | 闸 | 工具 | 标准 |
 |---|---|---|
-| 离线回归 | 包内 `wxregress.ps1` 或当前有效回归脚本 | 全绿 |
+| 离线回归 | 回归图片集 + 回归清单.md（复现：`冒烟测试\脚本\regress-baseline-audit-20261103.ps1`） | 全绿 |
 | 文档体检 | `doc-governance` 的 `doccheck.ps1` | 0 违规 |
 | 代码审查 | 新会话加载 `wx-review` | 无 P0；风险须用户接受 |
 

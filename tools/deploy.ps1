@@ -107,6 +107,20 @@ function Sync-InstalledCopy([string]$name, [string]$srcDir, [string]$marketName,
   if ($lookup.State -ne '可用') { return @{ State=$lookup.State; Msg=$lookup.Msg; Files=0 } }
   $dest = $lookup.Record.installPath
 
+  # 路径守卫：/MIR 是删除型操作，目标必须落在插件缓存根下、不能是链接、不能与源码/货架重合。
+  # installPath 来自客户端台账（外部可写），不能只信 Test-Path。
+  $cacheRoot = [System.IO.Path]::GetFullPath((Join-Path $env:USERPROFILE '.workbuddy\plugins\cache'))
+  $destFull  = [System.IO.Path]::GetFullPath($dest)
+  if (-not $destFull.StartsWith($cacheRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    return @{ State='失败'; Msg="installPath 不在插件缓存根下，拒绝镜像：$dest"; Files=0 }
+  }
+  if ((Get-Item -LiteralPath $dest -Force).LinkType) {
+    return @{ State='失败'; Msg="installPath 是链接，拒绝镜像：$dest"; Files=0 }
+  }
+  if ($destFull -eq [System.IO.Path]::GetFullPath($srcDir) -or $destFull -eq [System.IO.Path]::GetFullPath($Root)) {
+    return @{ State='失败'; Msg="installPath 与源码/货架重合，拒绝镜像：$dest"; Files=0 }
+  }
+
   $mA = Get-Manifest $srcDir
   $mB = Get-Manifest $dest
   if ((Get-CopyDrift $mA $mB) -eq 0) {
@@ -118,14 +132,15 @@ function Sync-InstalledCopy([string]$name, [string]$srcDir, [string]$marketName,
     '/XD', '.git', '.in_use',
     '/XF', '.deployed.json', '.created-by-session', '.pending-preview-session',
     '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-  $rc = $null
+  $rc = 0
   for ($i = 1; $i -le 3; $i++) {
-    $rc = Start-Process -FilePath 'robocopy.exe' -ArgumentList $roboArgs -Wait -PassThru -WindowStyle Hidden
-    if ($rc.ExitCode -lt 8) { break }
+    & robocopy.exe @roboArgs
+    $rc = $LASTEXITCODE
+    if ($rc -lt 8) { break }
     Start-Sleep -Seconds 1
   }
-  if ($rc.ExitCode -ge 8) {
-    return @{ State='失败'; Msg="robocopy 失败 exit=$($rc.ExitCode)，文件可能被客户端锁住（$dest）"; Files=0 }
+  if ($rc -ge 8) {
+    return @{ State='失败'; Msg="robocopy 失败 exit=$rc，文件可能被客户端锁住（$dest）"; Files=0 }
   }
 
   # 自检：副本文件清单必须和发布目录一致
@@ -301,8 +316,8 @@ foreach ($u in $needApply) {
     }
   }
 
-  $rc = Start-Process -FilePath 'robocopy.exe' -ArgumentList @($src, $dst, '/MIR', '/XD', '.git', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') -Wait -PassThru -WindowStyle Hidden
-  if ($rc.ExitCode -ge 8) { Block "$t $n：robocopy 失败（exit=$($rc.ExitCode)）"; $script:skippedNames += $n; continue }
+  & robocopy.exe $src $dst /MIR /XD .git /NFL /NDL /NJH /NJS /NP
+  if ($LASTEXITCODE -ge 8) { Block "$t $n：robocopy 失败（exit=$LASTEXITCODE）"; $script:skippedNames += $n; continue }
 
   $commit = ''
   Push-Location $Root
