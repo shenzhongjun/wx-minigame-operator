@@ -133,10 +133,11 @@ wx-minigame-operator/       ← 本仓 = 项目根，以下所有路径都相对
 
 ## 八、专家包与技能源码发布（2026-11-03 建，2026-11-06 扩技能）
 
-**一句话**：源码只住在 `packages/`（专家包）和 `skills/`（默认 AI 技能），运行目录是发布出来的成品，**只写不改**。
+**一句话**：源码只住在 `packages/`（专家包）和 `skills/`（默认 AI 技能），运行目录是发布出来的成品，**只写不改**。一次 `-Apply` 同时写「货架」和「已安装副本」，**发布即生效**，不用去专家中心重装。
 
 ```
-packages/<包名>/   ──deploy.ps1 -Apply──▶  ~\.workbuddy\plugins\marketplaces\my-experts\plugins\<包名>\   ──专家中心更新/重装──▶  ~\.workbuddy\plugins\cache\my-experts\<包名>\<版本>\（已安装副本）
+packages/<包名>/   ──deploy.ps1 -Apply──▶  ~\.workbuddy\plugins\marketplaces\my-experts\plugins\<包名>\   （货架）
+                   ──同一次 -Apply────▶  ~\.workbuddy\plugins\cache\my-experts\<包名>\<版本>\       （已安装副本，同一份内容）
 skills/<技能名>/   ──deploy.ps1 -Apply──▶  ~\.workbuddy\skills\<技能名>\
    （唯一真相，进 git）                      （运行位置，被覆盖，带 .deployed.json 溯源）
 ```
@@ -146,14 +147,15 @@ skills/<技能名>/   ──deploy.ps1 -Apply──▶  ~\.workbuddy\skills\<技
 | 层 | 路径 | 谁在读 | 怎么更新 |
 |---|---|---|---|
 | 源码 | `packages/<包名>/` | 只有 git | 开发改完 commit |
-| 上架源（部署包） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\<包名>\` | 专家中心列表 | `deploy.ps1 -Apply` |
-| **已安装副本** | `~\.workbuddy\plugins\cache\my-experts\<包名>\<版本>\` | **会话的技能清单和角色注入，实际都从这里加载**（`installed_plugins.json` 的 `installPath`） | **只能靠专家中心的更新/重装动作**，客户端重新解包，脚本和手改都不算数 |
+| 上架源（货架） | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\<包名>\` | 专家中心列表 | `deploy.ps1 -Apply` |
+| **已安装副本** | `~\.workbuddy\plugins\cache\my-experts\<包名>\<版本>\` | **会话的技能清单和角色注入，实际都从这里加载**（`installed_plugins.json` 的 `installPath`） | **同一次 `deploy.ps1 -Apply` 直接镜像覆盖**，不需要专家中心操作 |
 
-**2026-11-07 教训（实锤过一轮）**：`deploy.ps1` 只更新到上架源；`my-experts` 市场 `autoUpdate: false`、版本号不 bump 时客户端不会重新解包。结果源码改了 6 天、发了 3 次版，会话里加载的手册一直是 6 天前的旧安装副本——角色纪律是新的、作业手册是旧的，错配着跑。所以：
+**2026-11-07 教训（实锤过一轮）**：旧版 `deploy.ps1` 只更新到上架源；`my-experts` 市场 `autoUpdate: false`，客户端不会自己重新解包。结果源码改了 6 天、发了 3 次版，会话里加载的手册一直是 6 天前的旧安装副本——角色纪律是新的、作业手册是旧的，错配着跑。当天改成「发布即生效」：
 
-- **发布专家包必须 bump `plugin.json` 版本号**（对齐本次 git tag），客户端才认得出这是新版；
-- **发布后必须到专家中心更新/重装一次**，刷新已安装副本；
-- `deploy.ps1`（2026-11-07 起）发布后会对已安装副本做只读比对，不一致会 `[WARN]` 提醒——看到 WARN 别派任务，先去专家中心刷新。
+- 发布时脚本读 `installed_plugins.json` 的 `installPath`（这本台账由客户端维护，脚本只读），把货架内容 `/MIR` 镜像进那个目录，**台账一个字不改**；
+- 客户端按台账找目录，目录里的文件已经是新的 → 新会话直接读到最新版；
+- 脚本发布后逐文件哈希自检，输出 `[OK]`；不加 `-Apply` 时只报差异。`[BLOCK]` 或退出码 3 就别派任务，修好后重跑 `-Apply`；
+- **当前会话已加载的组件不会变**，要新会话（重启客户端最稳）。
 
 两类统一走 `tools\deploy.ps1`：对比/发布/溯源/安全闸语义完全一致；`-Package <名字>` 对两类都生效；技能没有版本号，溯源文件记 commit 与内容哈希。
 
@@ -176,7 +178,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package wx
 
 1. **部署目录被手改过 → 拦住不覆盖**。改了想硬推，加 `-Force`。
 2. **部署位置是链接 → 直接拒绝**。原因见下。
-3. **`plugin.json` 版本与 `marketplace.json` 不一致 → 告警**，并给出重新 register 的命令。
+3. **版本号不一致只记一行 `[INFO]`**，不告警、不要求对齐。版本号只作溯源，真实版本看 `plugin.json` 与 `.deployed.json`。
 
 ### 为什么不用目录链接（实测结论，别重试）
 
@@ -186,8 +188,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package wx
 
 - **改代码改 `packages/`，永远不要改部署目录**——那里被覆盖不会有人提醒你。
 - **发布前确认操作员没在跑任务**。替换脚本文件时正在跑的流程会读到半个文件。
-- **发布后立刻 `deploy.ps1` 复查**，应显示 `[PASS] 全部一致`，且已安装副本检查为 `[OK]`；`[WARN]` 就先去专家中心刷新安装副本。
-- **已安装副本只能由客户端刷新**（专家中心更新/重装），不手改 `cache\` 目录、不手改 `installed_plugins.json`。手改的下次重装会被回滚，还会造成三份状态不一致。
+- **发布后立刻 `deploy.ps1` 复查**，应显示 `[PASS] 全部一致`，已安装副本检查为 `[OK]`；出现 `[WARN]` 或 `[BLOCK]` 就重跑 `-Apply`，不要派任务。
+- **不手改 `installed_plugins.json`**。台账由客户端维护；副本内容由发布脚本同步，不靠专家中心刷新。
+- **运行时数据一律写包外**（任务清单、截图、日志）。发布时副本目录被 `/MIR` 整体镜像，写在包内的文件会被删掉。这是 2026-11-07 定下的红线。
 
 ### 主包已迁入（2026-11-03）
 
@@ -205,7 +208,9 @@ git show <sha>                   # 具体某次改动
 
 **部署目录里的 `.git` 已移出**（备份在 `backup/pkg-git-20261103`）。现在它纯粹是成品目录，改动不会再有"能提交"的错觉。
 
-### 版本号已统一（2026-11-07 处理完毕）
+### 版本号口径（2026-11-07 定版）
 
-`plugin.json` 的 `version` 原停在 **1.1.4**，而 git tag 已到 v1.1.28——根因是版本靠 tag 记录、没人回头改 manifest。2026-11-07 修复技能注册漂移时直接升到 **1.1.29**（对齐本次 tag），一步清掉旧债。**此后每次发布专家包，发版提交里同步 bump `plugin.json` 版本并打同号 tag**；`marketplace.json` 的版本字段发布后顺手对齐（`register_expert.py` 只更新注册信息不动版本号，需手动改这一处）。
+`plugin.json` 的 `version` 原停在 **1.1.4**，而 git tag 已到 v1.1.28——根因是版本靠 tag 记录、没人回头改 manifest。2026-11-07 升到 **1.1.29**（对齐本次 tag），一步清掉旧债。**此后每次发布专家包，发版提交里同步 bump `plugin.json` 版本并打同号 tag**，用于溯源和专家中心卡片展示。
+
+版本号**不再有安装语义**：客户端只在主动 `updatePlugins` 时比版本，日常不会因为版本变化重装。`marketplace.json` 与 `installed_plugins.json` 的版本都不对齐、不冻结——台账里的 1.1.4 只是当年那个 cache 格子名，不参与任何比较。要看真实版本，看 `plugin.json` 与 `.deployed.json`。
 

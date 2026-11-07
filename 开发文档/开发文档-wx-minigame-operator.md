@@ -319,7 +319,9 @@ OCR 匹配铁律：全面 N 字命中宁宽勿严；**2 字关键字零容差错
 |---|---|---|
 | 专家包源码 | `packages\<包名>\` | 是 |
 | 包外文档 | `开发文档\`、`归档\` 等 | 是（截图/备份/日志除外） |
-| 发布产物 | `~\.workbuddy\plugins\...\plugins\` | 否，由 `tools\deploy.ps1` 单向复制 |
+| 发布产物 | `~\.workbuddy\plugins\...\plugins\` 与 `cache\my-experts\<包名>\<版本>\` | 否，由 `tools\deploy.ps1 -Apply` 一次写两处 |
+
+**发布即生效（2026-11-07 定版）**：一次 `-Apply` 同时写「上架源」和 `installed_plugins.json` 里 `installPath` 指向的「已安装副本」。会话按台账读副本，内容由发布脚本镜像覆盖，不需要去专家中心更新或重装。台账由客户端维护，脚本只读；版本号不对齐、不冻结，真实版本看 `plugin.json` 与 `.deployed.json`。运行时数据一律写包外（见 §12.6），发布时副本被 `/MIR` 整体镜像，写在包内的文件会被删。流程与红线见 `README.md` §八，取舍理由见 `开发文档/方案设计/方案-发布即生效修订-不做版本对齐-2026-11-07.md`。
 
 远端 `github.com/shenzhongjun/wx-minigame-operator`（私有）。原包仓已改名 `-legacy` 并归档只读，97 commits / 30 tags 经 `git subtree` 完整并入本仓。
 
