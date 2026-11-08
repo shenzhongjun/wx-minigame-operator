@@ -169,6 +169,54 @@ function Invoke-WxProbe {
     $齿轮可见 = ($dGear -le 0.60)
     $战斗按钮可见 = ($齿轮可见 -or (($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) -or ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10)))
 
+    # 容差搜索（2026-11-08 15:4x 新增）：**左上角有没有标题行，会让整列按钮位移 8~14px**。
+    #   远古副本练习模式带「堕落圣殿-1 + 练习模式」标题行 → 齿轮落在 (211,77)、旧常量框的是 (202,69)；
+    #   而 11-01 的普通战斗图没有标题行，按钮正好在旧常量位置。写死一个位置必然顾此失彼
+    #   （回归清单 2026-11-01 已记过同一现象：塔类副本标题行把按钮列下推 14px）。
+    #   ⇒ 常量位置命中失败时，在 ±12px 内按 4px 步长找一次「最像齿轮」的位置（7×7=49 次，约 0.2s），
+    #     拿那个位移同时算开/关两态。齿轮是单态、结构最稳定，所以用它当锚点。
+    #   ⚠ 只在失败路径跑：正常画面一次都不会进来，别把这段挪到主路径上（每秒探针扛不住）。
+    if (-not $战斗按钮可见) {
+        $bestGear = 9.0; $bestDx = 0; $bestDy = 0
+        foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
+            $gy = $WX_GEAR_Y0 + $dy
+            if ($gy -lt 0) { continue }
+            foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
+                $gx = $WX_GEAR_X0 + $dx
+                if ($gx -lt 0) { continue }
+                $mG = Get-WxBmpMask $bmp $gx $gy $gw $gh
+                $dg = (Get-WxJaccard $mG $tpl.Gear)
+                if ($dg -lt $bestGear) { $bestGear = $dg; $bestDx = $dx; $bestDy = $dy }
+            }
+        }
+        if ($bestGear -le 0.60) {
+            $dGear = [math]::Round($bestGear, 3)
+            $齿轮可见 = $true
+            $战斗按钮可见 = $true
+        }
+        # 自动战斗按钮**单独再搜一遍**：它和齿轮的位移量并不同（旧布局 11-01 图：齿轮差 7px、按钮差 7/4px），
+        #   直接套齿轮的位移会差 3px，dist 仍 0.88 认不出。判据取「两态里更像的那个够像，且两态差 ≥0.10」。
+        $bestAuto = 9.0; $bestVOn = 9.0; $bestVOff = 9.0
+        foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
+            $by = $WX_BTN_Y0 + $dy
+            if ($by -lt 0) { continue }
+            foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
+                $bx = $WX_BTN_X0 + $dx
+                if ($bx -lt 0) { continue }
+                $mB = Get-WxBmpMask $bmp $bx $by
+                $vOn = (Get-WxJaccard $mB $tpl.On)
+                $vOff = (Get-WxJaccard $mB $tpl.Off)
+                $vMin = [math]::Min($vOn, $vOff)
+                if ($vMin -lt $bestAuto) { $bestAuto = $vMin; $bestVOn = $vOn; $bestVOff = $vOff }
+            }
+        }
+        if ($bestAuto -le 0.60 -and ([math]::Abs($bestVOn - $bestVOff) -ge 0.10)) {
+            $dOn = [math]::Round($bestVOn, 3)
+            $dOff = [math]::Round($bestVOff, 3)
+            $战斗按钮可见 = $true
+        }
+    }
+
     $bmp.Dispose()
     $state = "UNKNOWN"
     if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
