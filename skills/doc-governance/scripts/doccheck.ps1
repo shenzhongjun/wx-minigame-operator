@@ -1,6 +1,6 @@
 ﻿# doccheck.ps1 — 包外文档全仓体检（doc-governor v1.0）
 # 用途：只读体检，报命名/日期/目录/断链/头注违规，并给建议新名。不自动改名。另报空壳章节/双源句子两条省钱五条提示（只报警，不影响退出码）。
-# 铁律参考：包外仓 README §一 目录结构、§二 归属表、§四 命名规范。
+# 铁律参考：目录结构见包外仓 README §1、归属见 §0；命名规范见 skills/doc-governance/SKILL.md §6。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File doccheck.ps1 [-Root <项目根>]
 # 退出码：0=零违规；1=有违规。
 
@@ -35,7 +35,7 @@ foreach ($f in (Get-ChildItem -LiteralPath $Root -File -Filter *.md)) {
 }
 
 # --- 2. 事件记录目录：前缀 + YYYY-MM-DD；新方案另带未落地/已落地状态 ---
-# README §四 状态命名规则生效前的 11 份存量方案只读豁免；新增旧式命名不在豁免内。
+# 方案状态命名规则（SKILL.md §6）生效前的 11 份存量方案只读豁免；新增旧式命名不在豁免内。
 $legacySchemeNames = @(
   '优化方案-模块化拼接与wxlogin退役-2026-10-31.md',
   '方案-wxgrind模块化-2026-11-01.md',
@@ -141,7 +141,7 @@ foreach ($rule in $eventRules) {
   }
 }
 
-# --- 6. 运行截图超 5 天保留期（README §一 硬规则 2；被引用的标定/回归素材跳过，与 wxshotclean 同口径，2026-11-06 加）---
+# --- 6. 运行截图超 5 天保留期（测试图片集/回归清单.md 八、规范；被引用的标定/回归素材跳过，与 wxshotclean 同口径，2026-11-06 加）---
 $runDir = Join-Path $Root '测试图片集\运行截图'
 if (Test-Path $runDir) {
   $limit = (Get-Date).AddDays(-5)
@@ -159,7 +159,7 @@ if (Test-Path $runDir) {
   }
 }
 
-# --- 7. 测试图片集一律中文命名（README §一 硬规则 1）---
+# --- 7. 测试图片集一律中文命名（测试图片集/回归清单.md 八、规范）---
 $imgRoot = Join-Path $Root '测试图片集'
 if (Test-Path $imgRoot) {
   foreach ($f in (Get-ChildItem -LiteralPath $imgRoot -Recurse -File -Include *.png, *.jpg, *.jpeg)) {

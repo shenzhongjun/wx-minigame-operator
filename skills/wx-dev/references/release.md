@@ -1,6 +1,6 @@
 # 发版详单（wx-dev 第④步展开）
 
-> 前提：三道闸全过、操作员空闲、用户点头。规则唯一真相在项目根 README.md §六/§八，本文只写操作顺序，两边冲突以 README 为准。
+> 前提：三道闸全过、操作员空闲、用户点头。发版规则唯一真相在 `skills/wx-dev/`（本文件 + `coding-rules.md` + `SKILL.md` ④），项目根 README 只做导航。
 
 ## 1. 发版前最后确认
 
@@ -22,6 +22,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
 ```
 
 - 期望输出：货架与已安装副本两行 `[OK]` + 逐文件哈希自检通过。
+- 只发指定包：命令加 `-Package <名字>`，专家包与技能两类都生效。
 - `-Apply` 会同时写「货架」（marketplace）和「已安装副本」（cache 的 installPath，台账只读不改），发布即生效。
 - `-Apply` 镜像前有路径守卫：目标必须在插件缓存根下、不能是链接、不能与源码或货架重合；版本不齐只记 `[INFO]`。被 `[BLOCK]` 拦下别硬推，先报用户。
 

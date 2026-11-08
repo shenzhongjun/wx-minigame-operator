@@ -10,7 +10,6 @@ $required = @(
   'SKILL.md',
   'references\coords.md',
   'references\ui-map.md',
-  'references\incidents.md',
   'references\game-mechanics.md',
   'references\run-environment-pitfalls.md',
   'references\features\dungeon-runs.md',

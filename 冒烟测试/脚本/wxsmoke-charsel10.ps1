@@ -58,7 +58,7 @@ if ($h -eq [IntPtr]::Zero) { Write-Output "ERR: window not found (pid=$Pid2)"; e
 Start-Sleep -Milliseconds 350
 Assert-Foreground
 $geo = Get-ClientGeometry $h
-if (-not (Test-WxMinClientW $geo.W)) { Write-Output "STOP: window too small ($($geo.W)x$($geo.H) < 800，小窗 OCR 读空区，2026-10-27 用户定版)"; exit 9 }
+if (-not (Test-WxMinClientW $geo.W)) { Write-Output "STOP: window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W}，小窗缩放余量不足；阈值源在 _wxcommon.ps1，2026-11-08 由 800 抬到 1000)"; exit 9 }
 Write-Output "client=$($geo.W)x$($geo.H) scale=$([math]::Round($geo.S,4))"
 if (-not (Test-Charsel)) { Write-Output "STOP: OCR 15s 内未确认选角页（「选择角色」未命中），请目验画面"; exit 9 }
 Write-Output "charsel confirmed by OCR"

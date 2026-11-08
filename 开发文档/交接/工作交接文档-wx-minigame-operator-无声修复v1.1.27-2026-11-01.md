@@ -130,7 +130,7 @@
 |---|---|
 | `冒烟测试\脚本\goldguard-click-revive-unit-20261101.ps1` | 守卫点击返回值 + 复活边界，**12 条**（含「点击一直失败必须等到 TIMEOUT 不许 GOLD」反向守卫） |
 | `冒烟测试\脚本\probe-dump-fields-20261101.ps1` | **探针字段 dump**：对一张截图打印 Settle/Gold/Stam/DistOn/DistOff/战斗按钮可见/townVotes 等全部内部计数。查任何"为什么判成这个状态"都用它，wxprobe 薄壳只吐 STATE/PAGE 看不进去 |
-| `冒烟测试\脚本\test-chinese-identifiers-20261101.ps1` | 中文标识符支持性实测（8 项全过，跨进程中文参数码点无损） |
+| `归档/冒烟测试脚本-20261108/test-chinese-identifiers-20261101.ps1` | 中文标识符支持性实测（8 项全过，跨进程中文参数码点无损） |
 
 ## 八、追责记录：待办 1 是怎么被造出来的（2026-11-01 23:1x）
 

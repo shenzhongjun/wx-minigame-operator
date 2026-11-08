@@ -55,9 +55,11 @@ function Enter-Charsel {
     return $false
 }
 
-# ---- 启动期窗口守卫（2026-10-27 17:4x 用户定版：客户区宽 <800 直接 STOP，小窗 OCR 读空区）----
+# ---- 启动期窗口守卫（客户区宽 < 1000 直接 STOP）。
+#      ⚠️ 本脚本不 dot-source _wxcommon.ps1（全靠子进程调外部脚本），取不到 $WX_MIN_CLIENT_W，
+#      故此处为字面值；公共库调阈值时须同步这里（2026-11-08 由 800 抬到 1000）----
 $geo0 = Get-ClientGeometry (Find-GameWindow)
-if (-not (Test-WxMinClientW $geo0.W)) { Write-Output "STOP: window too small ($($geo0.W)x$($geo0.H) < 800)"; exit 9 }
+if (-not (Test-WxMinClientW $geo0.W)) { Write-Output "STOP: window too small ($($geo0.W)x$($geo0.H) < 1000，小窗缩放余量不足)"; exit 9 }
 Write-Output "client=$($geo0.W)x$($geo0.H) scale=$([math]::Round($geo0.S,4))"
 
 # ---- 序列：-SeqList 指定固定序列（如 "5,3,6,1,5,2"），否则随机 1-6 ----

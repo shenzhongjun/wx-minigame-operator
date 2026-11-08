@@ -22,7 +22,7 @@
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
 | 当前版本   | 主包 **v1.1.34**（tag `v1.1.34`，2026-11-08）：战斗判据全线统一 2px 容差，窗口 1000 以上任意尺寸同一套判据；已清退一切血条判据。逐版事实见 `开发文档/历史/版本详录.md` |
-| 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `tools/deploy.ps1` 发布（README §6） |
+| 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `tools/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |
@@ -61,10 +61,10 @@
 | GitHub 镜像   | github.com/shenzhongjun/wx-minigame-operator                                | 10-25 建仓，PAT 推送                                                                      |
 | skill 时期快照  | `G:\wechat-minigame-automation`                                             | 10-24~25 用户级 skill 定稿（含 SKILL-修改版/精简版迭代稿、管理新规 v1、19 脚本、references 7 份、「整合进agent了」标记） |
 | 专家包初版快照     | `游戏\wx-minigame-operator\backup\wx-minigame-operator-20261025-1739`                              | 42 文件，体系重打磨优化前（assets 含 1146×711/1142×703 两代旧模板 .bak，尺寸变迁实物证据）                       |
-| 测试图片集        | `游戏\wx-minigame-operator\测试图片集\`（运行截图 146 + 回归图片）                                          | 运行截图=AI 过程截图（5 天保留期，全中文名）；回归图片=发版前阳性基准（只增不改，清单见 `测试图片集/回归清单.md`）；不进 git                        |
+| 测试图片集        | `游戏\wx-minigame-operator\测试图片集\`（运行截图 36 / 标定图片 15 / 回归图片 14）                                          | 运行截图=AI 过程截图（5 天保留期，全中文名）；标定图片=开发期 `-Img` 验图临时素材（升级为基准就移进回归图片，满 15 天未升级即删）；回归图片=发版前阳性基准（只增不改，三档规则见 `测试图片集/回归清单.md`）；不进 git                        |
 | 冒烟测试件       | `游戏\wx-minigame-operator\冒烟测试\脚本\`（脚本/ 53 + 日志/ 10）                                                  | 历次冒烟/标定/单测/harness，含 probe 重裁 9 状态归一化图；2026-11-02 按类型分「脚本/日志」两目录                                     |
 | 工作日志        | `游戏\wx-minigame-operator\backup\memory-backup-20261029\`                                        | 10-23~28 原始日志（内容已沉淀入历史册，为避免双源漂移移出活动目录）                                            |
-| 包外开发档案      | `游戏\wx-minigame-operator\开发文档\` + `游戏\wx-minigame-operator\归档\`                                                    | 主档/方案/规范/审查/留痕/交接分类存放，目录与归属见 `README.md` §1~§2；2026-11-02 建体系                        |
+| 包外开发档案      | `游戏\wx-minigame-operator\开发文档\` + `游戏\wx-minigame-operator\归档\`                                                    | 主档/方案/规范/审查/留痕/交接分类存放，目录与归属见 `README.md` §0~§1；2026-11-02 建体系                        |
 
 ## 5. 包内权威档案指针（唯一入口，本文件不重复其内容）
 
@@ -73,7 +73,7 @@
 | 坐标/OCR 区域/像素判据/游戏标识          | 包内 `references/coords.md`                   |
 | 游戏数值、机制、术语对照          | 包内 `references/game-mechanics.md`           |
 | 界面按钮语义/判据/红线（零坐标）          | 包内 `references/ui-map.md`                   |
-| 事件根因（1~23 索引）                | 包内 `references/incidents.md`                |
+| 事件根因（1~23 索引，2026-11-08 自包内迁出）                | `开发文档/历史/开发历史-wx-minigame-operator.md` §6                |
 | 运行环境坑全集                      | 包内 `references/run-environment-pitfalls.md` |
 | 功能流程（副本刷取/每日领奖）              | 包内 `references/features/`                   |
 | 版本详录（发版事实与单次验证）                 | `开发文档/历史/版本详录.md`                          |
@@ -91,7 +91,7 @@
 | 包外文档 | `开发文档\`、`归档\` 等 | 是（截图/备份/日志除外） |
 | 发布产物 | `~\.workbuddy\plugins\...\plugins\` 与 `cache\my-experts\<包名>\<版本>\` | 否，由 `tools\deploy.ps1 -Apply` 一次写两处 |
 
-**发布即生效（2026-11-07 定版）**：一次 `-Apply` 同时写「上架源」和 `installed_plugins.json` 里 `installPath` 指向的「已安装副本」。会话按台账读副本，内容由发布脚本镜像覆盖，不需要去专家中心更新或重装。台账由客户端维护，脚本只读；版本号不对齐、不冻结，真实版本看 `plugin.json` 与 `.deployed.json`。运行时数据一律写包外（见 §7.6），发布时副本被 `/MIR` 整体镜像，写在包内的文件会被删。操作步骤与红线见 `README.md` §6，取舍理由见 `开发文档/方案设计/方案-发布即生效修订-不做版本对齐-2026-11-07.md`。
+**发布即生效（2026-11-07 定版）**：一次 `-Apply` 同时写「上架源」和 `installed_plugins.json` 里 `installPath` 指向的「已安装副本」。会话按台账读副本，内容由发布脚本镜像覆盖，不需要去专家中心更新或重装。台账由客户端维护，脚本只读；版本号不对齐、不冻结，真实版本看 `plugin.json` 与 `.deployed.json`。运行时数据一律写包外（见 §7.6），发布时副本被 `/MIR` 整体镜像，写在包内的文件会被删。操作步骤与红线见 `skills/wx-dev/references/release.md`，取舍理由见 `开发文档/方案设计/方案-发布即生效修订-不做版本对齐-2026-11-07.md`。
 
 远端 `github.com/shenzhongjun/wx-minigame-operator`（私有）。原包仓已改名 `-legacy` 并归档只读，97 commits / 30 tags 经 `git subtree` 完整并入本仓。
 
@@ -112,7 +112,6 @@
 | `references/coords.md` | 坐标/OCR 区域/像素判据/点击锚点/缩放换算/探针校准（纯标定数据）；游戏标识（appid/区服/版本）在头部 |
 | `references/ui-map.md` | 界面按钮语义/判据/红线（**零坐标**，坐标一律指 coords.md） |
 | `references/game-mechanics.md` | 游戏机制与数值、术语对照（消耗/刷新/免费首把/结算落点语义）；**不收任务安排** |
-| `references/incidents.md` | 事件索引（每事件一行：现象→当前处置；完整复盘在包外） |
 | `references/run-environment-pitfalls.md` | 运行环境坑全集（执行方式/编码语法/输出捕获/桌面窗口），只收仍会复现的坑 |
 | `references/features/*.md` | 功能流程，每个功能一个文件（目的｜触发｜步骤｜脚本｜坐标引用｜停止条件｜排错） |
 | `scripts/_wxcore.ps1` 的 `WxOcrTasks` | OCR 任务定义（区域/kw/minhit；coords.md 留标定映射行；`wxocr.ps1` 只是薄壳） |

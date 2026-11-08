@@ -1,6 +1,6 @@
 ﻿# docnew.ps1 — 生成合规的包外文档骨架（doc-governor v1.0）
 # 用途：新建文档时自动算日期、拼合规文件名、落对应目录、填头注骨架，避免手敲日期出错。
-# 铁律参考：包外仓 README §四 命名规范（活文档不带日期，事件记录才带日期）。
+# 铁律参考：命名规范见 skills/doc-governance/SKILL.md §6（活文档不带日期，事件记录才带日期）。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 留痕 -Topic "五角色刷本" -Source 操作员
 #   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 留痕 -Topic "五角色刷本" -Source 操作员 -Create

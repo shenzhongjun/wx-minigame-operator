@@ -1,12 +1,12 @@
 # 文档治理操作细则
 
-> 本文件只放例外、坑和工具边界；普通流程看 `../SKILL.md`，规则唯一真相看项目根 `README.md` 与主档 §7。
+> 本文件只放例外、坑和工具边界；规则与主档定义一律看 `../SKILL.md`，本文件不复述。
 
 ## 1. 两套体系
 
 | 位置 | 路径 | 规则唯一真相 |
 |---|---|---|
-| 包外仓（项目根） | `C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator` | 仓根 `README.md` |
+| 包外仓（项目根） | `C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator` | `skills/doc-governance/SKILL.md`（仓根 `README.md` 只做导航） |
 | 包内专家包 | `C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 包内治理规则在主档 §7；包内自身规则内聚于 SKILL.md 与 agent 文件 |
 
 动谁读谁那份规范。更细的差别与易错点见 `two-tracks.md`。
