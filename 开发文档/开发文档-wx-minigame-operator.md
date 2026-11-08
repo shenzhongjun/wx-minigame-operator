@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.1.35**（tag `v1.1.35`，2026-11-09）：清退事件索引体系（`incidents.md` 下线）、`ui-map.md` 去双源、README 精简；判据体系沿用 v1.1.33/34（2px 容差、齿轮 AND 按钮双门）。逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.1.36**（tag `v1.1.36`，2026-11-09）：包内分工收口（agent 只写纪律、档案清单与弹窗处置改由手册单一承载）；判据体系沿用 v1.1.33/34（2px 容差、齿轮 AND 按钮双门）。逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `tools/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
