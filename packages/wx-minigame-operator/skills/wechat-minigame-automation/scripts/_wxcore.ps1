@@ -165,17 +165,16 @@ function Invoke-WxProbe {
     #     ② 双轨要维护两套阈值、两套两态判据，缩放时"精确跑一遍再容差跑一遍"，纯浪费；
     #     ③ 统一后只有一个尺度、一个阈值，出问题只有一处要看。
     #
-    # 阈值 0.25（**标定值，别按感觉调**）：离线 11 张 + 实机多尺寸实测
+    # 标定数据（2026-11-08 20:4x 定版，离线 11 张 + 实机五尺寸；阈值取值见下方 $thrG/$thrB）
     #   正样本：1138 战斗/结算 gear=0.000、on/off 0.000~0.008；
-    #          11-06 那三张（旧 UI）gear=0.106、on=0.199~0.202、off=0.234~0.237
+    #          11-06 三张旧 UI gear=0.106~0.108、on=0.199~0.202、off=0.234~0.237
     #          —— 它们在精确 Jaccard 下判 UNKNOWN，r=2 反而认出来了，这是统一容差的额外收益
     #   负样本：主城/死亡弹窗/关卡详情 1.000；选角页 0.800~0.830；齿轮后画面 0.852~0.970；
-    #          实时主城（白色头像+绿徽章，最像的负样本）gear 0.430 / on 0.401
-    #   ⇒ 正样本天花板 0.237、负样本地板 0.400，取 0.25 靠正样本端，给负样本留 0.15 余量。
+    #          实时主城（白色头像+绿徽章，最像的负样本）gear 0.261~0.522、on 0.256~0.322
     # 开/关怎么分：**取更像的那一态**，不设"两态差"门槛（理由见函数末段判定处的注释）。
     #
     # 性能：先算齿轮（单态、结构最稳、战斗画面必有），齿轮 ≥0.50 直接认定非战斗画面，
-    #   跳过两次按钮比对。负样本（主城 gear 0.43~1.0）绝大多数走这条短路。
+    #   跳过两次按钮比对。负样本绝大多数走这条短路（主城齿轮 0.47~0.52 实测即此）。
     $tpl = Import-WxBtnTemplates
     $bw = $WX_BTN_X1 - $WX_BTN_X0 + 1; $bh = $WX_BTN_Y1 - $WX_BTN_Y0 + 1
     $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
@@ -229,7 +228,11 @@ function Invoke-WxProbe {
             $mGear2 = Get-WxBmpMask $bmp ($WX_GEAR_X0 + $bestDx) ($WX_GEAR_Y0 + $bestDy) $gw $gh
             $dGear = [math]::Round((Get-WxTolDist $mGear2 $tpl.Gear $gw $gh $TOL_R), 3)
             if ($dGear -le $thrG) {
-                $齿轮可见 = $true; $战斗按钮可见 = $true
+                # 只认齿轮，**不在这里置「战斗类画面」**：这里若直接置 true，就绕过了上面的 AND 双门，
+                #   还会让下游用"名义位置算出来的" $dOn/$dOff 去判 AUTO_ON（未经偏移复核，等于拿错位的值下结论）。
+                # 2026-11-08 代码审查指出该矛盾。现在由下面的按钮复核来定稿：
+                #   复核通过 → 战斗类画面成立 + dOn/dOff 用复核值；复核不通过 → 落 UNKNOWN（分不出开/关就不猜）。
+                $齿轮可见 = $true
             }
             # 自动战斗按钮**单独搜**：它与齿轮的位移量并不相同（11-01 图齿轮 7px、按钮 7/4px），
             #   套齿轮的位移会差 3px。判据取两态更小的那个，且要 ≤ 阈值。
@@ -260,7 +263,7 @@ function Invoke-WxProbe {
     }
 
     $bmp.Dispose()
-    # 判据尺度：统一容差 F1（阈值 0.25），精确 Jaccard 已全线退役，见上方定版注释。
+    # 判据尺度：统一容差 F1（齿轮门 $thrG=0.20 / 按钮 $thrB=0.25），精确 Jaccard 已全线退役。
     # 开/关怎么分：**取更像的那一态**（谁小算谁），不再要求「两态差 ≥ N」。
     #   2026-11-08 20:1x 实测被这条坑过：容差尺度的两态距离天生挨得极近——
     #     1138 精图战斗开 on=0.000 / off=0.008（差 0.008）、11-06 旧图 on=0.199 / off=0.234（差 0.035）；
@@ -484,8 +487,22 @@ function Resolve-WxStaminaStop {
     if ($sk.Kind -ne "TOOLTIP") {
         return [pscustomobject]@{ Action = "STOP"; Reason = $sk.Kind; Raw = $sk.Raw; Err = $sk.Err }
     }
-    $null = Invoke-WxClick -Steps ("{0}:{1}:900" -f $DismissX, $DismissY) -Pid2 $Pid2
+
+    # ═══ 关提示：点击 + 复探两步都要验，任何一步没验成都不许当"已关掉" ═══
+    # 2026-11-08 代码审查 P0：原实现 `$null = Invoke-WxClick ...` 丢弃返回值、也不看复探 Err，
+    #   只用「(复探) State ≠ STAMINA_POP」当关闭证据。后果：点击被前台/最小窗守卫拒掉（exit 7）、
+    #   或复探本身失败（Err 时 State 可能是 UNKNOWN）——都会返回 CONTINUE「提示已关闭，继续刷」，
+    #   停机理由建立在一件没真正发生的事上。本项目 v1.1.27 就立过「点击返回值必须看」的规矩。
+    # 失败一律 Reason="ERR"（不新增 reason 值），由调用方按探针故障 exit 9 处理，不混进体力停机。
+    $c = Invoke-WxClick -Steps ("{0}:{1}:900" -f $DismissX, $DismissY) -Pid2 $Pid2
+    if ($null -eq $c -or $c.ExitCode -ne 0) {
+        $e = if ($c) { "$($c.Err) (exit $($c.ExitCode))" } else { "click returned null" }
+        return [pscustomobject]@{ Action = "STOP"; Reason = "ERR"; Raw = $sk.Raw; Err = "dismiss click failed: $e" }
+    }
     $pr = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick
+    if ($pr.Err) {
+        return [pscustomobject]@{ Action = "STOP"; Reason = "ERR"; Raw = $sk.Raw; Err = "reprobe after dismiss failed: $($pr.Err)" }
+    }
     $after = $pr.State
     if ($after -eq "STAMINA_POP") {
         return [pscustomobject]@{ Action = "STOP"; Reason = "TOOLTIP_UNCLOSED"; Raw = $sk.Raw; Err = "still popup after dismiss click" }

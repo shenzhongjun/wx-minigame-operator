@@ -37,6 +37,8 @@ if ($Img -ne "") {
     $h = Find-GameWindow -Pid2 $Pid2
     if ($h -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }
     $geo = Get-ClientGeometry $h
+    # 最小窗口守卫与探针同源（2026-11-08 代码审查：本入口原来漏了，小窗读数会错）
+    if (-not (Test-WxMinClientW $geo.W)) { "ERR: window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，拒绝读体力"; exit 7 }
     $bmp = Get-DesignBitmap $geo
 }
 

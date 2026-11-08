@@ -5,8 +5,14 @@
 # 流程/轮：等结算 → 点再来一次 → 验证离场 → (AUTO_OFF 时 gated 开自动) → 等下一结算
 # 退出码（模块契约三档：0=达成 / 2=可原地重试 / 其它=STOP，2026-11-01 校正）：
 #   0=本轮目标达成且已自证 | 2=未达成但画面干净可原地重试（结算超时 / 点击未进图）
-#   其它一律 STOP 禁止重试，细分码仅供诊断：3=自动战斗确保失败 5=体力弹窗 6=金弹窗未消(死亡/顶号/未知)
-#   7=被踢回登录页(交操作员重登) 9=探针故障
+#   其它一律 STOP 禁止重试，细分码仅供诊断：
+#     3=自动战斗确保失败
+#     5=资源不足停机 —— **必须同时看 reason= 才知道是哪一种**（2026-11-08 扩语义）：
+#         reason=STAMINA 真体力不足（收工）；reason=TICKET 门票/入场材料不足（换图继续，不是收工）；
+#         reason=TOOLTIP_UNCLOSED 提示关不掉；reason=UNKNOWN 读不出（保守停，人看一眼）
+#     6=金弹窗未消(死亡/顶号/未知)  7=被踢回登录页(交操作员重登)  9=探针/点击故障
+#     ⚠ reason=ERR 属"裁定没验成"（关提示的点击被拒、或复探失败），走 9 不走 5，别混成体力停机。
+#   1=窗口未找到（-AutoRetry 预检）
 #   ⚠ 2026-11-01 修正：原「两次点击未进图」错报 exit 0（老口径 0=完成/重试失败），
 #     会导致编排层把失败当成功继续跑下一轮，已改 exit 2。
 # 复活（2026-11-01 第二层，用户定版）：-Revive **默认开**，-ReviveMax 默认 2。段1 遇 POPUP_REVIVE 自动点
@@ -95,7 +101,8 @@ for ($i = 1; $i -le $Rounds; $i++) {
     #   用完则不再授权，遇复活弹窗直接红线 STOP。
     #   ⚠ 复活是消耗资源（羽毛，每天免费领 1 个）的不可逆动作，默认开着，`-Revive $false` 可关。
     $w = $null
-    #    防死循环：道具说明关掉还能再弹，一轮里最多关 3 次，超了就当异常停机（reason=TOOLTIP_LOOP）。
+    #    防死循环：同一处第 1 次弹当手滑关掉，第 2 次还弹就按真不够停机（Resolve 内部 -Attempt 判的）。
+    #    所以正常最多关 1 次；`-gt 3` 只是防御性上限，按现有判据走不到，留着以防将来放宽 Attempt 阈值。
     $tooltipCloses = 0
     while ($true) {
         while ($true) {
@@ -116,7 +123,9 @@ for ($i = 1; $i -le $Rounds; $i++) {
             }
             if ($rs.Reason -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($rs.Raw)]"; exit 5 }
             if ($rs.Reason -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($rs.Raw)]"; exit 5 }
-            # 其余一律按「没确认」报，不要写成 confirmed：ERR=抓图/窗口失败，UNKNOWN=读不出，TOOLTIP_UNCLOSED=点了空白没关掉。
+            # ERR = 关提示的点击/复探没验成（不是体力结论）⇒ 按探针故障 exit 9，别混成资源停机。
+            if ($rs.Reason -eq "ERR") { "STOP: stamina verdict failed (dismiss/probe error) reason=ERR err=[$($rs.Err)]"; exit 9 }
+            # UNKNOWN=读不出、TOOLTIP_UNCLOSED=点了空白没关掉 ⇒ 按资源停机交人看。
             "STOP: stamina popup, ocr unconfirmed reason=$($rs.Reason) ocr=[$($rs.Raw)] err=[$($rs.Err)]"; exit 5
         }
         break
@@ -163,6 +172,7 @@ for ($i = 1; $i -le $Rounds; $i++) {
                 }
                 if ($rsEnter.Reason -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($rsEnter.Raw)]"; exit 5 }
                 if ($rsEnter.Reason -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($rsEnter.Raw)]"; exit 5 }
+                if ($rsEnter.Reason -eq "ERR") { "STOP: stamina verdict failed (dismiss/probe error) reason=ERR err=[$($rsEnter.Err)]"; exit 9 }
                 "STOP: stamina popup, ocr unconfirmed reason=$($rsEnter.Reason) ocr=[$($rsEnter.Raw)] err=[$($rsEnter.Err)]"; exit 5
             }
             Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal

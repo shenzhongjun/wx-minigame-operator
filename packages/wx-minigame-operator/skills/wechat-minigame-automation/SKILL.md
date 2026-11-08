@@ -89,7 +89,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**，见 incidents 事件16） | `-Pid2` |
 | `wxpoke.ps1` | 轮盘保活戳（按下→拖→回→松；轮盘中心 210,558）。**⚠️ 2026-11-01 起废止，各链路不再调用**：poke 无法重置挂机计时（10-26 实锤，戳了照样弹），战斗中点它没反应，非战斗场景也无必要。仅保留作人工工具；防掉线请靠挂机弹窗自动处置 | `-Pid2 -CX/-CY/-DX/-DY` |
 | `wxautostate.ps1` | 按钮状态判定器（模板匹配核心，-Img 离线；UNKNOWN 且该区有文字时自动调 wxocr autobtn 任务 OCR 兜底，`-NoOcr` 关闭） | `-Pid2 -Img -NoOcr` |
-| `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/Jaccard；交互脚本全部 dot-source，禁再复制样板 | — |
+| `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/容差匹配（`Get-WxTolDist`，允许 2px 邻域）；交互脚本全部 dot-source，禁再复制样板 | — |
 | `_wxcore.ps1` | **同进程模块库（2026-10-31 模块化）**：`Invoke-WxProbe`（状态探针）/ `Invoke-WxPopup`（弹窗分类）/ `Invoke-WxOcr`（OCR）/ `Invoke-WxClick`（点击）的函数本体，只返回对象不打印文本。链路 dot-source 后直接调函数，**不再起子进程**；`wxprobe/wxpopup/wxocr/wxclick` 四个 .ps1 已降为薄壳。**⚠️ OCR 引擎在进程内缓存（性能关键，勿改为每次重建）**。区域/阈值/判定顺序/Steps 语法与原脚本逐字一致 | — |
 | `_wxflow.ps1` | **策略层**：回答「拿到这个状态该怎么办」，与 `_wxcore`（回答「画面是什么状态」）分层。含 ①`Invoke-WxGoldGuard` 金弹窗处置（分类 → 按需点确定 → 可选复验登录页），返回 `Verdict`=OK/NONE/LOGIN/STOP，不自判探针，`-Cls` 可传已知分类；②`Wait-WxState` 等状态状态机，返回 `Result`=OK/TIMEOUT/ERR/LOGIN/GOLD/STAMINA，内置 GOLD 与体力弹窗三连确认（过滤瞬时误报）、UNKNOWN 十连全量深探、超时 | 依赖先 dot-source `_wxcommon` + `_wxcore` |
 | `wxwhitebox.ps1` | 白色像素包围盒诊断（模板文字区重标定用，杜绝目测缩放图） | `-Img -X0..` |
@@ -102,7 +102,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxnav-tower.ps1` | **塔练习导航链**：主城→副本→塔→练习模式→出战，三段断言（A 副本tab金≥150 / B 塔页红≥100 / **C 练习说明框白字块≥400**，断言区域见 coords.md「毁灭之塔」节）失败即截图停机 | `-Pid2 -SkipStart` |
 | `wxshot/wxcrop/wxbtnsig/wxrgbcol/wxwhere/wxrestore/wxscroll/wxenumwin` | 截图（锚定模式已归一化到设计尺寸）/裁剪放大/签名计数/RGB采样/窗口位置/恢复前台/滚轮滚动/枚举窗口 | 见脚本头 |
 
-探针状态动作：`GOLD_DIALOG`→按专家红线处理（先 `wxpopup` 分类再决定）；`STAMINA_POP`→停（点空白关）；`SETTLE_PAGE`→点「再来一次」；`AUTO_ON` 勿点；`AUTO_OFF`→auto 点；`TOWN_PAGE`→主城，正常流程；`UNKNOWN`→人工截图（登录页/选角页 UNKNOWN 属预期——页面身份以 OCR 为准；主城自 2026-10-31 起由三探针判 TOWN_PAGE，不再依赖 OCR）。
+探针状态动作：`GOLD_DIALOG`→按专家红线处理（先 `wxpopup` 分类再决定）；`STAMINA_POP`→**先看输出里的 `reason=`**：`TOOLTIP` 是点到资源数字弹出的说明页（脚本自己点空白关掉继续刷，不用管）／`TICKET` 门票不足该换图／`STAMINA` 真体力不足收工／`UNKNOWN` 读不出（保守停，人看一眼）；`SETTLE_PAGE`→点「再来一次」；`AUTO_ON` 勿点；`AUTO_OFF`→auto 点；`TOWN_PAGE`→主城，正常流程；`UNKNOWN`→人工截图（登录页/选角页 UNKNOWN 属预期——页面身份以 OCR 为准；主城自 2026-10-31 起由三探针判 TOWN_PAGE，不再依赖 OCR）。
 
 **弹窗一律归 `wxpopup` 判**（2026-10-31 用户定版：probe 是状态探针，不再出弹窗态）：`POPUP_PACK`→点关闭红叉关礼包弹窗（🚨涉钱红线：绝不点 ¥30 金钮，红叉 (160,192) 见 coords.md）关后重探；`POPUP_IDLE`→点确定；`POPUP_EXTEND`→只点取消；`POPUP_REVIVE`→点确定；`POPUP_RELOGIN`/`POPUP_UNKNOWN`→红线停机请示用户。
 
