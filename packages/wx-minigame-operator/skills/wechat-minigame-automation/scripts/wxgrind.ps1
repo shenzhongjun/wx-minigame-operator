@@ -106,7 +106,8 @@ for ($i = 1; $i -le $Rounds; $i++) {
             if (-not (Invoke-EnsureAuto)) { "STOP: auto ensure failed after revive"; exit 3 }
         }
         if ($w.Result -eq "STAMINA") {
-            $rs = Resolve-WxStaminaStop -Pid2 $Pid2
+            #  -Attempt 传「这是本轮第几次弹」：第 1 次当手滑关掉，第 2 次还弹就按真不够停机。
+            $rs = Resolve-WxStaminaStop -Pid2 $Pid2 -Attempt ($tooltipCloses + 1)
             if ($rs.Action -eq "CONTINUE") {
                 $tooltipCloses++
                 if ($tooltipCloses -gt 3) { "STOP: resource tooltip keeps popping ($tooltipCloses times) reason=TOOLTIP_LOOP last=[$($rs.Raw)]"; exit 5 }
