@@ -12,6 +12,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 1. 项目根存在：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`。
 2. 三个入口存在：`开发文档/待办/待办清单.md`、`packages/wx-minigame-operator/`、`tools/deploy.ps1`。
 3. 疑似操作员正在跑任务 → 发版前停下问用户；改码不受影响。
+4. 要写或动任何 .md 文档 → 先过一遍根 README 的「省钱五条」：一个事实一个家、只有入口能放链接、一篇一个答案、迁移即删除、删前确认 git 已提交。
 
 ## 1. 四步流水线
 

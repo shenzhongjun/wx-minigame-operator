@@ -1,5 +1,5 @@
 ﻿# doccheck.ps1 — 包外文档全仓体检（doc-governor v1.0）
-# 用途：只读体检，报命名/日期/目录/断链/头注违规，并给建议新名。不自动改名。
+# 用途：只读体检，报命名/日期/目录/断链/头注违规，并给建议新名。不自动改名。另报空壳章节/双源句子两条省钱五条提示（只报警，不影响退出码）。
 # 铁律参考：包外仓 README §一 目录结构、§二 归属表、§四 命名规范。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File doccheck.ps1 [-Root <项目根>]
 # 退出码：0=零违规；1=有违规。
@@ -54,7 +54,7 @@ $eventRules = @(
   [pscustomobject]@{ Dir = '开发文档\交接'; Prefix = '工作交接文档-wx-minigame-operator-'; Pattern = '^工作交接文档-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\代码审查'; Prefix = '代码审查-'; Pattern = '^代码审查-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\方案设计'; Prefix = '方案-'; Pattern = '^方案-.+-(未落地|已落地)-\d{4}-\d{2}-\d{2}\.md$' },
-  [pscustomobject]@{ Dir = '开发文档\接口规范'; Prefix = '接口契约-'; Pattern = '^(接口契约-.+-\d{4}-\d{2}-\d{2}|模块清单与固化规范-\d{4}-\d{2}-\d{2})\.md$' }
+  [pscustomobject]@{ Dir = '开发文档\接口规范'; Prefix = '接口契约-'; Pattern = '^接口契约-.+-\d{4}-\d{2}-\d{2}\.md$' }
 )
 
 foreach ($rule in $eventRules) {
@@ -169,11 +169,64 @@ if (Test-Path $imgRoot) {
   }
 }
 
+# --- 8. 空壳章节检测（省钱五条自检：标题下 3 行内只有指针）---
+# 只查包外活文档。冻结事件记录（交接/留痕/代码审查/方案）和 skills 里的薄壳 SKILL.md 豁免——薄壳靠指针是设计。
+$liveScan = @()
+$liveScan += Get-ChildItem -LiteralPath $Root -File -Filter README.md
+foreach ($ld in @('开发文档', '开发文档\待办', '开发文档\历史', '开发文档\接口规范')) {
+  $p = Join-Path $Root $ld
+  if (Test-Path $p) { $liveScan += Get-ChildItem -LiteralPath $p -File -Filter *.md }
+}
+$script:softWarns = New-Object System.Collections.ArrayList
+function Add-Warn([string]$file, [string]$problem, [string]$suggest) {
+  [void]$script:softWarns.Add([pscustomobject]@{ 文件 = $file; 问题 = $problem; 建议 = $suggest })
+}
+foreach ($f in $liveScan) {
+  $lines = [System.IO.File]::ReadAllLines($f.FullName)
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -notmatch '^#{1,6}\s') { continue }
+    $body = @()
+    for ($j = $i + 1; $j -lt $lines.Count -and $j -le $i + 4; $j++) {
+      if ($lines[$j] -match '^#{1,6}\s') { break }
+      $t = $lines[$j].Trim()
+      if ($t -ne '') { $body += $t.TrimStart('>').Trim() }
+    }
+    if ($body.Count -eq 0) { continue }
+    $joined = $body -join ' '
+    if ($joined.Length -lt 80 -and $joined -match '^(见|详见|参见|已迁|迁移至|移至|转到)') {
+      Add-Warn ($f.FullName.Replace($Root + '\', '')) ("空壳章节：" + $lines[$i].Trim()) '连标题一起删，或把内容写全'
+    }
+  }
+}
+
+# --- 9. 双源检测（同一句话两处写：≥20 字的正文行出现在 ≥2 份活文档）---
+$lineHome = @{}
+foreach ($f in $liveScan) {
+  foreach ($l in [System.IO.File]::ReadAllLines($f.FullName)) {
+    $t = $l.Trim()
+    if ($t.Length -lt 20) { continue }
+    if ($t -match '^#{1,6}\s' -or $t -match '^[\|>\-\s]' -or $t -match '^```') { continue }
+    $rel = $f.FullName.Replace($Root + '\', '')
+    if (-not $lineHome.ContainsKey($t)) { $lineHome[$t] = @() }
+    if ($lineHome[$t] -notcontains $rel) { $lineHome[$t] += $rel }
+  }
+}
+foreach ($k in $lineHome.Keys) {
+  if ($lineHome[$k].Count -ge 2) {
+    Add-Warn ($lineHome[$k] -join ' 与 ') ("同一句话两处写：" + $k.Substring(0, [Math]::Min(30, $k.Length)) + '…') '只留一处写全，另一处删'
+  }
+}
+
 # --- 输出 ---
 Write-Host '=== doccheck 包外文档体检 ==='
 Write-Host "项目根：$Root"
 Write-Host "扫描 md：$($checked.Count) 份（不含 backup/归档）"
 Write-Host ''
+
+if ($script:softWarns.Count -gt 0) {
+  Write-Host "--- 省钱五条提示（$($script:softWarns.Count) 条，人工裁决，不计入违规）---" -ForegroundColor Yellow
+  $script:softWarns | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+}
 
 if ($script:issues.Count -eq 0) {
   Write-Host '[PASS] 0 违规' -ForegroundColor Green
