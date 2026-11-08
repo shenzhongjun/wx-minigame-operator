@@ -3,8 +3,10 @@
 # 判定源=左上角按钮文字「自动战斗」(关) /「取消自动」(开) —— 用户定论：唯一可靠判据
 #   · 与血量/按钮底色/中央白字 tip 零关系（tip 判定代码已彻底删除）
 # 原理：抓按钮文字区（_wxcommon 配置），提白色文字掩码（R,G,B>170），
-#   与 assets\btn_auto_off.png / btn_auto_on.png 的掩码做 Jaccard 距离，
-#   距离小者胜；差距不足 0.1 或距离≥0.60 → UNKNOWN（宁可不知，不可误判）
+#   与 assets\btn_auto_off.png / btn_auto_on.png 的掩码做**容差 F1 距离**（允许 2px 邻域），
+#   距离小者胜；距离 >0.25 → UNKNOWN（宁可不知，不可误判）。
+#   2026-11-08 20:3x 与 wxprobe 对齐：原精确 Jaccard(0.60/两态差0.10) 在窗口缩放时会因 1px 错位崩掉
+#   （同图平移 1px 实测 0.000→0.520），统一改成容差尺度后与探针同源同阈值，别再分叉。
 # OCR 兜底（2026-10-26 改造：wxocrbtn 并入 wxocr 任务化）：仅当 Jaccard 判 UNKNOWN 且掩码像素≥60（该区确有文字）时，
 #   调 wxocr.ps1 -Task autobtn 用 Windows OCR 读完整四字区；OCR 明确给出 ON/OFF 才采纳。
 #   目的是救「按钮换皮/文字被特效遮挡」等模板失配场景，不改变已锁定行为。-NoOcr 关闭兜底。
@@ -24,24 +26,32 @@ if ($Img -ne "") {
         if (-not [object]::ReferenceEquals($norm, $bmp)) { $bmp.Dispose() }
         $bmp = $norm
     }
-    $live = Get-WxBmpMask $bmp $WX_BTN_X0 $WX_BTN_Y0      # 整图，加区域偏移
 } else {
     $h = Find-GameWindow -Pid2 $Pid2
     if ($h -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }
     $geo = Get-ClientGeometry $h
-    $bmp = Get-DesignRegion $geo $WX_BTN_X0 $WX_BTN_Y0 $WX_BTN_X1 $WX_BTN_Y1
-    $live = Get-WxBmpMask $bmp 0 0                        # 位图本身就是裁剪区，零偏移
+    # 取整幅设计图（不再局部裁剪）：下面要同时取「齿轮 + 自动按钮」两块掩码，
+    #   与 wxprobe 完全同源，避免裁剪差异导致两处口径分叉（2026-11-08 20:3x）
+    $bmp = Get-DesignBitmap $geo
 }
 
 $tpl = Import-WxBtnTemplates
-$dOff = [math]::Round((Get-WxJaccard $live $tpl.Off), 3)
-$dOn  = [math]::Round((Get-WxJaccard $live $tpl.On), 3)
+$bw = $WX_BTN_X1 - $WX_BTN_X0 + 1; $bh = $WX_BTN_Y1 - $WX_BTN_Y0 + 1
+$gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
+$live = Get-WxBmpMask $bmp $WX_BTN_X0 $WX_BTN_Y0 $bw $bh
+$liveGear = Get-WxBmpMask $bmp $WX_GEAR_X0 $WX_GEAR_Y0 $gw $gh
+$dGear = [math]::Round((Get-WxTolDist $liveGear $tpl.Gear $gw $gh 2), 3)
+$dOff = [math]::Round((Get-WxTolDist $live $tpl.Off $bw $bh 2), 3)
+$dOn  = [math]::Round((Get-WxTolDist $live $tpl.On  $bw $bh 2), 3)
 $maskPx = 0; foreach ($v in $live) { if ($v) { $maskPx++ } }
 $bmp.Dispose()
 $state = "UNKNOWN"
-if (($dOff -le 0.60 -or $dOn -le 0.60) -and ([math]::Abs($dOff - $dOn) -ge 0.10)) {
-    if ($dOn -lt $dOff) { $state = "ON" } else { $state = "OFF" }
-}
+# 与 wxprobe 同一口径（2026-11-08 20:4x）：① **齿轮(≤0.20) 且 按钮(≤0.25) 两个都要命中**才算战斗类画面
+#   —— 主城实测 gear 0.261~0.319、on 0.256~0.282，三者全贴线，单点判定会把它读成 ON；
+# ② 开/关取更像的那一态，不设"两态差"门槛（容差下两态只差 0.008~0.035，设门会把完美匹配那张卡死）。
+$inBattle = ($dGear -le 0.20) -and ([math]::Min($dOn, $dOff) -le 0.25)
+if ($inBattle -and $dOn -le 0.25 -and $dOn -le $dOff) { $state = "ON" }
+elseif ($inBattle -and $dOff -le 0.25 -and $dOff -lt $dOn) { $state = "OFF" }
 
 # OCR 兜底：模板失配但该区确实有文字时才触发，OCR 只认明确关键字，其余保持 UNKNOWN
 $ocrNote = ""
@@ -55,4 +65,4 @@ if ($state -eq "UNKNOWN" -and $maskPx -ge 60 -and -not $NoOcr) {
     }
     if ($os -eq "ON" -or $os -eq "OFF") { $state = $os; $ocrNote = " ocr=[$ot](兜底)" }
 }
-"BTN_STATE=$state dist_on=$dOn dist_off=$dOff" + $ocrNote
+"BTN_STATE=$state dist_on=$dOn dist_off=$dOff dist_gear=$dGear" + $ocrNote

@@ -77,7 +77,6 @@ function Invoke-WxProbe {
     param([int]$Pid2 = 0, [switch]$Debug, [string]$Img = "", [switch]$Quick)
 
     $clientStr = ""
-    $imgScaled = $false   # 画面是否经过缩放重采样（决定要不要跑容差层，见下方；S=1 时保持零开销）
     if ($Img -ne "") {
         if (-not (Test-Path $Img)) { return (New-WxProbeResult -ExitCode 4 -Err "image not found: $Img") }
         $bmp = New-Object System.Drawing.Bitmap $Img
@@ -87,7 +86,6 @@ function Invoke-WxProbe {
             return (New-WxProbeResult -ExitCode 4 -Err "image ${iw}x${ih} 过小（宽须>=$($WX_MIN_CLIENT_W)），-Img 需传完整客户端区截图")
         }
         if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
-            $imgScaled = $true
             $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
             if (-not [object]::ReferenceEquals($norm, $bmp)) { $bmp.Dispose() }
             $bmp = $norm
@@ -99,9 +97,6 @@ function Invoke-WxProbe {
         $geo = Get-ClientGeometry $h
         if (-not (Test-WxMinClientW $geo.W)) { return (New-WxProbeResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，探测拒读") }
         $clientStr = "client=$($geo.W)x$($geo.H) origin=$($geo.OX),$($geo.OY) scale=$([math]::Round($geo.S,4))"
-        # S=1（客户区就是 1138x653 画布）时完全不重采样，像素零误差 ⇒ 不必跑容差层。
-        #   阈值 0.02：1138x708 是 1.0000；用户常用 1024x642 是 0.8989、1252x779 是 1.1002，都远超。
-        $imgScaled = ([math]::Abs($geo.S - 1) -gt 0.02)
         $bmp = Get-DesignBitmap $geo
         # 遮挡守卫（事件4/15）：网格采样色彩多样性，整屏纯色=最小化/遮挡/锁屏
         $distinct = @{}
@@ -158,89 +153,66 @@ function Invoke-WxProbe {
     $nShop = Get-WxPxCountX2 $TSX0 $TSY0 $TSX1 $TSY1 5
     $townVotes = ($nPower -ge 150) + ($nTownW -ge 50) + ($nShop -ge 30)
 
-    # 左上角按钮文字模板匹配（AUTO_ON/AUTO_OFF 判定唯一来源）
-    # $战斗按钮可见 = 该按钮只在战斗/副本界面出现，主城/世界地图/选角页都没有，
-    #   所以它约等于「当前是不是战斗类画面」。纯函数内局部变量，不进返回对象、无外部消费。
+    # ═══ 左上角按钮模板匹配（AUTO_ON / AUTO_OFF 判定的唯一来源）═══
+    # $战斗按钮可见 ≈「当前是不是战斗类画面」：齿轮+自动战斗只出现在战斗/副本界面，
+    #   主城/世界地图/选角页都没有。纯函数内局部变量，不进返回对象、无外部消费。
+    #
+    # 【2026-11-08 20:0x 用户定版：不区分 S=1，一律走 r=2 容差匹配】
+    #   旧实现是双轨：S=1 走精确 Jaccard（阈值 0.60 / 两态差 ≥0.10），缩放时再叠一层容差兜底，
+    #   等于"得刚好开在设计尺寸才省心"。用户要求合成一把算。理由成立：
+    #     ① 精确 Jaccard 要求像素逐格重合，白掩码只占区域 15~20%，人为平移 1px 实测 0.000→0.520
+    #        —— 它天生脆，S=1 只是碰巧没错位，不代表更可靠；
+    #     ② 双轨要维护两套阈值、两套两态判据，缩放时"精确跑一遍再容差跑一遍"，纯浪费；
+    #     ③ 统一后只有一个尺度、一个阈值，出问题只有一处要看。
+    #
+    # 阈值 0.25（**标定值，别按感觉调**）：离线 11 张 + 实机多尺寸实测
+    #   正样本：1138 战斗/结算 gear=0.000、on/off 0.000~0.008；
+    #          11-06 那三张（旧 UI）gear=0.106、on=0.199~0.202、off=0.234~0.237
+    #          —— 它们在精确 Jaccard 下判 UNKNOWN，r=2 反而认出来了，这是统一容差的额外收益
+    #   负样本：主城/死亡弹窗/关卡详情 1.000；选角页 0.800~0.830；齿轮后画面 0.852~0.970；
+    #          实时主城（白色头像+绿徽章，最像的负样本）gear 0.430 / on 0.401
+    #   ⇒ 正样本天花板 0.237、负样本地板 0.400，取 0.25 靠正样本端，给负样本留 0.15 余量。
+    # 开/关怎么分：**取更像的那一态**，不设"两态差"门槛（理由见函数末段判定处的注释）。
+    #
+    # 性能：先算齿轮（单态、结构最稳、战斗画面必有），齿轮 ≥0.50 直接认定非战斗画面，
+    #   跳过两次按钮比对。负样本（主城 gear 0.43~1.0）绝大多数走这条短路。
     $tpl = Import-WxBtnTemplates
-    $live = Get-WxBmpMask $bmp $WX_BTN_X0 $WX_BTN_Y0
-    $dOn = [math]::Round((Get-WxJaccard $live $tpl.On), 3)
-    $dOff = [math]::Round((Get-WxJaccard $live $tpl.Off), 3)
-    # 齿轮（设置）按钮：**单态**，开/关自动战斗时都不变，只需一张模板。
-    # 2026-11-02 00:0x 用户令：只要是战斗画面必有「齿轮 + 自动战斗」两个按钮，
-    #   两路任一认到就算在战斗画面 → 少一半故障面（自动按钮是两态，坏一张模板就整套失效）。
-    $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
-    $liveGear = Get-WxBmpMask $bmp $WX_GEAR_X0 $WX_GEAR_Y0 $gw $gh
-    $dGear = [math]::Round((Get-WxJaccard $liveGear $tpl.Gear), 3)
-    $齿轮可见 = ($dGear -le 0.60)
-    $战斗按钮可见 = ($齿轮可见 -or (($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) -or ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10)))
     $bw = $WX_BTN_X1 - $WX_BTN_X0 + 1; $bh = $WX_BTN_Y1 - $WX_BTN_Y0 + 1
-    $isTol = $false   # 距离值是否来自容差尺度（决定末段判定阈值，见下方 $thr/$gap）
+    $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
+    $live = Get-WxBmpMask $bmp $WX_BTN_X0 $WX_BTN_Y0 $bw $bh
+    $liveGear = Get-WxBmpMask $bmp $WX_GEAR_X0 $WX_GEAR_Y0 $gw $gh
 
-    # ═══ 兜底第 1 层：容差判定（2026-11-08 19:2x 新增）——专治窗口缩放导致的 1px 错位 ═══
-    # 为什么必须有这层：Jaccard 要求像素完全重合，白掩码只占区域 15~20%，错 1px 就崩
-    #   （同图人为平移 1px 实测 0.000→0.520）。而窗口≠设计尺寸时 1px 错位是**必然**的：
-    #   ① 抓图起点 Round(OFFX) 把 0.51px 黑边取整成 1px；
-    #   ② raw 1023→设计 1138 是非整数倍放大（×1.11241），最近邻按 1.1124 复制行列，
-    #      局部相位在 0~1.1px 摆动 —— 不是整体统一平移，所以搜索层的 dx/dy 也补不掉。
-    # 实测（窗口 1024x642，S=0.899）：自动按钮 Jaccard 0.481（离阈值 0.60 只剩 0.12，随时可能翻）
-    #   → 加 1px 容差后 0.024；齿轮 0.211 → 0.005。
-    # 阈值 0.25 的来历（2026-11-08 19:3x 实测标定，**别按感觉调**）：
-    #   正样本（缩放 0.899 的战斗/结算画面）：齿轮 0.005~0.024、按钮 0.024~0.071；
-    #   负样本（实时主城画面，齿轮区是白色头像+绿徽章，最容易像）：r=1 gear 0.536 / on 0.569 / off 0.607，
-    #     r=2 gear 0.430 / on 0.401 / off 0.431。
-    #   0.25 落在 0.08 与 0.40 之间，两侧余量 ≥0.15；早期试过 0.35，主城 r=2 的 0.401 只差 0.05，太险。
-    # ⚠ 顺序=先用齿轮过滤：齿轮是单态结构最稳，且**战斗画面必有齿轮**；齿轮距离 ≥0.50 说明根本不是
-    #   战斗画面（主城 0.536 就是这类），此时连按钮都不必算，省 2 次比对（每次约 0.25s）。
-    # ⚠ 开/关判定不能沿用「两态差 ≥0.10」：容差尺度上两态只差 0.071（精确 Jaccard 是 0.48）。
-    #   ⇒ 改成「取更小的那态」，min ≤ 阈值即认为按钮在，并据更小的那态判开/关。
-    # ⚠ 只在画面被缩放重采样时才进来（$imgScaled）；S=1 的精确判据已经够用，零额外开销。
-    # ⚠ 第 2 道门（$dGear ≤ 0.65）：齿轮精确距离已经明显不像的画面（主城 0.79~0.81）直接不进。
-    #   缩放错位场景的齿轮精确距离在 0.21 量级（1024x642 实测），远低于 0.65，不会误挡。
-    #   不加这道门时 801x499 主城要 3.7s（6 次容差比对全跑），加门后约 0.4s。
-    # ⚠ 第 3 道门（$btnDecided）：**齿轮已命中、但按钮两态分不出来**时也必须进来。
-    #   2026-11-08 19:3x 实测撞到：窗口 801x499 战斗画面 gear=0.241（齿轮稳稳命中）但
-    #   on=0.547 / off=0.642，差值只有 0.095 < 0.10 ⇒ 精确判据定不了开/关，状态落 UNKNOWN。
-    #   这是「齿轮可见 ≠ 状态可知」的缝，容差层必须补上。
-    $btnDecided = (($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) -or ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10))
-    $dminPre = [math]::Min([math]::Min($dOn, $dOff), $dGear)
-    $tolThr = 0.25
-    if ($imgScaled -and $dGear -le 0.65 -and $dminPre -le 0.87 -and (-not $齿轮可见 -or -not $btnDecided)) {
-        foreach ($r in 1, 2) {
-            if ($齿轮可见 -and $btnDecided) { break }
-            $tG = 9.0
-            if (-not $齿轮可见) {
-                $tG = Get-WxTolDist $liveGear $tpl.Gear $gw $gh $r
-                if ($tG -le $tolThr) {
-                    $dGear = [math]::Round($tG, 3); $齿轮可见 = $true; $战斗按钮可见 = $true; $isTol = $true
-                    continue
-                }
-                # 齿轮已明确不像（≥0.50）⇒ 不是战斗画面，别浪费两次按钮比对。
-                #   ⚠ 这个 break 必须在 if 里：齿轮已命中时 $tG 还是初值 9.0，
-                #     放外面会把「齿轮 OK 但按钮态没定」的情况直接掐死（19:3x 801x499 实测踩过）。
-                if ($tG -ge 0.50) { break }
-            }
-            if (-not $btnDecided) {
-                $tOn = Get-WxTolDist $live $tpl.On $bw $bh $r
-                $tOff = Get-WxTolDist $live $tpl.Off $bw $bh $r
-                if ([math]::Min($tOn, $tOff) -le $tolThr) {
-                    $dOn = [math]::Round($tOn, 3); $dOff = [math]::Round($tOff, 3)
-                    $战斗按钮可见 = $true; $isTol = $true; $btnDecided = $true
-                }
-            }
-        }
+    # 两道阈值（2026-11-08 20:4x 定版，都是标定值）：
+    #   $thrG=0.20 齿轮门：正样本 0.000~0.108、负样本（实时主城白色头像+绿徽章）0.261~0.319。
+    #     起初两处都写 0.25，实测主城齿轮会在 0.26 上下抖（wxautostate 单独量到 0.261，
+    #     离 0.25 只差 0.011）——太薄，收到 0.20 后正样本留 0.09、负样本留 0.06。
+    #   $thrB=0.25 按钮阈值：正样本 0.000~0.202（11-06 旧 UI 最差）、负样本（主城）0.256~0.313。
+    $thrG = 0.20; $thrB = 0.25; $TOL_R = 2
+    $dGear = [math]::Round((Get-WxTolDist $liveGear $tpl.Gear $gw $gh $TOL_R), 3)
+    if ($dGear -le 0.50) {
+        $dOn = [math]::Round((Get-WxTolDist $live $tpl.On $bw $bh $TOL_R), 3)
+        $dOff = [math]::Round((Get-WxTolDist $live $tpl.Off $bw $bh $TOL_R), 3)
+    } else {
+        # 齿轮都不像 ⇒ 不可能是战斗画面，按钮两态直接置 1.0（省两次容差比对）
+        $dOn = 1.0; $dOff = 1.0
     }
+    $齿轮可见 = ($dGear -le $thrG)
+    # 「是不是战斗类画面」= **齿轮命中 且 按钮命中**（两个都要，2026-11-08 20:4x 定的 AND）。
+    #   为什么不放松成"任一命中"：容差尺度上主城画面（白色头像+绿徽章正好压在齿轮位、
+    #   头像下的白字压在按钮位）三者实测 gear 0.261~0.319 / on 0.256~0.282 / off 0.288~0.313，
+    #   全都紧贴阈值；任何单点误判都会把主城读成 AUTO_ON，脚本就会去点不存在的按钮。
+    #   AND 之后误判要同时满足两条，实际余量翻倍。
+    # ⚠ 代价：齿轮或按钮任一被遮挡/模板损坏，就判不出战斗画面（不再靠另一个救）。
+    #   这与档案既定口径一致（「只要是战斗画面，必然有齿轮 + 自动战斗两个按钮」），
+    #   且两处模板都是单源，出问题先查模板是否被 UI 改版淘汰。
+    $战斗按钮可见 = ($齿轮可见 -and ([math]::Min($dOn, $dOff) -le $thrB))
 
-    # 容差搜索（2026-11-08 15:4x 新增，起因=练习模式战斗画面候选恒 UNKNOWN）。
-    #   实测结论（9 张离线图逐张搜最优位置）：整列按钮在真实画面之间**会抖**，最优位置落在
-    #   x=186/190/194、y=138/140/142/150 四个点，跨度 8×12px。写死任一个位置迟早崩：
-    #   旧常量 (187,138) 对 11-01 那类只差 1px 测不出、对 11-06 差 3px 擦边、对 11-08 差 7px 直接失效。
-    #   ⚠ 别再用「左上角标题行把按钮推下去」解释——11-08 练习模式带标题行，位置反而与普通战斗一致。
-    #   ⇒ 常量位置命中失败时，在 ±12px 内按 4px 步长找一次「最像齿轮」的位置（7×7=49 次，约 0.2s），
-    #     拿那个位移同时算开/关两态。齿轮是单态、结构最稳定，所以用它当锚点。
-    #   ⚠ 只在失败路径跑：正常画面一次都不会进来，别把这段挪到主路径上（每秒探针扛不住）。
-    #   ⚠ 2026-11-08 19:3x 加同一道门槛（$dminPre ≤ 0.87）：负样本（主城/选角页/弹窗）会在 98 次
-    #     全区域比对上烧掉 4~5 秒，而它们本来就不可能命中。加门后负样本探针回到 0.3s 级。
-    if (-not $imgScaled -and -not $战斗按钮可见 -and $dminPre -le 0.87) {
+    # ═══ 兜底：常量位置没认到、但齿轮"有点影"（0.25 < dGear ≤ 0.60）时，±12px 搜一次位置 ═══
+    # 保留理由：写死位置上移/下移 4px 以上时 r=2 兜不住（只能吃 2px）。
+    #   11-01 那张旧图实测偏移 (-8,-4)，就是这类。
+    # ⚠ 门槛 0.60：主城实时 0.43 会进来，实测让它跑整套搜索要 +2s；所以再压一道血条门（下）。
+    # ⚠ 搜到位置后用容差 r=2 复核（搜索本身用精确 Jaccard 只为快速定位，判定仍走容差尺度）。
+    if (-not $战斗按钮可见 -and $dGear -le 0.60 -and $nHp -ge 20) {
         $bestGear = 9.0; $bestDx = 0; $bestDy = 0
         foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
             $gy = $WX_GEAR_Y0 + $dy
@@ -254,44 +226,53 @@ function Invoke-WxProbe {
             }
         }
         if ($bestGear -le 0.60) {
-            $dGear = [math]::Round($bestGear, 3)
-            $齿轮可见 = $true
-            $战斗按钮可见 = $true
-        }
-        # 自动战斗按钮**单独再搜一遍**：它和齿轮的位移量并不同（旧布局 11-01 图：齿轮差 7px、按钮差 7/4px），
-        #   直接套齿轮的位移会差 3px，dist 仍 0.88 认不出。判据取「两态里更像的那个够像，且两态差 ≥0.10」。
-        $bestAuto = 9.0; $bestVOn = 9.0; $bestVOff = 9.0
-        foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
-            $by = $WX_BTN_Y0 + $dy
-            if ($by -lt 0) { continue }
-            foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
-                $bx = $WX_BTN_X0 + $dx
-                if ($bx -lt 0) { continue }
-                $mB = Get-WxBmpMask $bmp $bx $by
-                $vOn = (Get-WxJaccard $mB $tpl.On)
-                $vOff = (Get-WxJaccard $mB $tpl.Off)
-                $vMin = [math]::Min($vOn, $vOff)
-                if ($vMin -lt $bestAuto) { $bestAuto = $vMin; $bestVOn = $vOn; $bestVOff = $vOff }
+            $mGear2 = Get-WxBmpMask $bmp ($WX_GEAR_X0 + $bestDx) ($WX_GEAR_Y0 + $bestDy) $gw $gh
+            $dGear = [math]::Round((Get-WxTolDist $mGear2 $tpl.Gear $gw $gh $TOL_R), 3)
+            if ($dGear -le $thrG) {
+                $齿轮可见 = $true; $战斗按钮可见 = $true
             }
-        }
-        if ($bestAuto -le 0.60 -and ([math]::Abs($bestVOn - $bestVOff) -ge 0.10)) {
-            $dOn = [math]::Round($bestVOn, 3)
-            $dOff = [math]::Round($bestVOff, 3)
-            $战斗按钮可见 = $true
+            # 自动战斗按钮**单独搜**：它与齿轮的位移量并不相同（11-01 图齿轮 7px、按钮 7/4px），
+            #   套齿轮的位移会差 3px。判据取两态更小的那个，且要 ≤ 阈值。
+            $bestAuto = 9.0; $bestVOn = 9.0; $bestVOff = 9.0
+            foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
+                $by = $WX_BTN_Y0 + $dy
+                if ($by -lt 0) { continue }
+                foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
+                    $bx = $WX_BTN_X0 + $dx
+                    if ($bx -lt 0) { continue }
+                    $mB = Get-WxBmpMask $bmp $bx $by $bw $bh
+                    $vOn = (Get-WxJaccard $mB $tpl.On)
+                    $vOff = (Get-WxJaccard $mB $tpl.Off)
+                    $vMin = [math]::Min($vOn, $vOff)
+                    if ($vMin -lt $bestAuto) { $bestAuto = $vMin; $bestVOn = $vOn; $bestVOff = $vOff; $bestBx = $bx; $bestBy = $by }
+                }
+            }
+            if ($bestAuto -le 0.60) {
+                $mB2 = Get-WxBmpMask $bmp $bestBx $bestBy $bw $bh
+                $tOn = [math]::Round((Get-WxTolDist $mB2 $tpl.On $bw $bh $TOL_R), 3)
+                $tOff = [math]::Round((Get-WxTolDist $mB2 $tpl.Off $bw $bh $TOL_R), 3)
+                if ([math]::Min($tOn, $tOff) -le $thrB) {
+                    $dOn = $tOn; $dOff = $tOff
+                    $战斗按钮可见 = $true
+                }
+            }
         }
     }
 
     $bmp.Dispose()
-    # 判据尺度：精确 Jaccard（阈值 0.60，两态差 ≥0.10）／容差 F1（阈值 0.35，两态差 ≥0.01）。
-    #   容差尺度下两态只差 0.071，沿用 0.10 会直接把 AUTO_ON 判成 UNKNOWN（改这层时踩过的点）。
-    $thr = 0.60; $gap = 0.10
-    if ($isTol) { $thr = $tolThr; $gap = 0.01 }
+    # 判据尺度：统一容差 F1（阈值 0.25），精确 Jaccard 已全线退役，见上方定版注释。
+    # 开/关怎么分：**取更像的那一态**（谁小算谁），不再要求「两态差 ≥ N」。
+    #   2026-11-08 20:1x 实测被这条坑过：容差尺度的两态距离天生挨得极近——
+    #     1138 精图战斗开 on=0.000 / off=0.008（差 0.008）、11-06 旧图 on=0.199 / off=0.234（差 0.035）；
+    #   定 0.01 的门会让「完美匹配那张」反而判不出（差 0.008 卡在门外），0.035 的却能过，纯属颠倒。
+    #   两态模板本来就是同一个按钮（只差中间文字），容差一放宽就更像了，所以「差多少」不是有效信号，
+    #   「谁更像」才是。风险已关：只有齿轮 dGear ≤ 0.50 才会算按钮，主城/选角页/弹窗全部走短路（dOn=dOff=1.0）。
     $state = "UNKNOWN"
     if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
     elseif ($nSettle -ge 10 -and $战斗按钮可见) { $state = "SETTLE_PAGE" }
     elseif ($nSettle -ge 10 -and $nGold -lt 100) { $state = "TOWER_PAGE" }
-    elseif ($dOn -le $thr -and ($dOff - $dOn) -ge $gap) { $state = "AUTO_ON" }
-    elseif ($dOff -le $thr -and ($dOn - $dOff) -ge $gap) { $state = "AUTO_OFF" }
+    elseif ($战斗按钮可见 -and $dOn -le $thrB -and $dOn -le $dOff) { $state = "AUTO_ON" }
+    elseif ($战斗按钮可见 -and $dOff -le $thrB -and $dOff -lt $dOn) { $state = "AUTO_OFF" }
     elseif ($nStam -ge 60) { $state = "STAMINA_POP" }
     elseif ($townVotes -ge 2) { $state = "TOWN_PAGE" }
 
