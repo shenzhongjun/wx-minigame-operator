@@ -372,6 +372,60 @@ function Get-WxJaccard($a, $b) {
     if ($uni -eq 0) { return 1.0 }
     return 1.0 - ($inter / $uni)
 }
+
+# ---- 容差匹配距离（2026-11-08 19:2x 新增，根治窗口缩放诱发的一像素错位）----
+# 为什么需要：Get-WxJaccard 要求像素**完全重合**，白掩码只占区域 15~20%，对 1px 错位极端敏感——
+#   同一张图人为平移 1px，实测 0.000 → 0.520（横）/0.472（纵）。而窗口不是设计尺寸时，1px 错位是必然的：
+#     ① Get-DesignBitmap 抓图起点用 Round(OFFX)，左右黑边 0.51px 被取整成 1px，整幅左移半像素；
+#     ② raw 1023 → 设计 1138 是非整数倍（×1.11241），最近邻按 1.1124 复制行列，局部相位在 0~1.1px 摆动，
+#        所以错位**不是整体统一平移**，容差搜索的 dx/dy 补偿不掉。
+#   ⇒ 实测窗口 1024x642（S=0.899）自动按钮 Jaccard 0.481（离阈值 0.60 只剩 0.12），加 1px 容差后 0.024。
+# 算法：双向 F1，双方各自的像素只要落在对方 r 像素邻域内就算命中；返回 1-F1（越小越像）。
+#   不用显式膨胀数组（省一次分配）：逐点查邻域即可，白点约 500 个，单次约 15~30ms。
+# 实测分离度（1px）：正样本 0.000~0.079 / 负样本（主城、选角页、关卡详情页）0.888~1.000。
+function Get-WxTolDist {
+    param($live, $tpl, [int]$w, [int]$h, [int]$r = 1)
+    $nl = 0; $nt = 0; $hitL = 0; $hitT = 0
+    for ($y = 0; $y -lt $h; $y++) {
+        $y0 = $y - $r; if ($y0 -lt 0) { $y0 = 0 }
+        $y1 = $y + $r; if ($y1 -ge $h) { $y1 = $h - 1 }
+        for ($x = 0; $x -lt $w; $x++) {
+            $i = $y * $w + $x
+            $lv = $live[$i]; $tv = $tpl[$i]
+            if (-not $lv -and -not $tv) { continue }
+            $x0 = $x - $r; if ($x0 -lt 0) { $x0 = 0 }
+            $x1 = $x + $r; if ($x1 -ge $w) { $x1 = $w - 1 }
+            if ($lv) {
+                $nl++
+                if ($tv) { $hitL++ }
+                else {
+                    $found = $false
+                    for ($yy = $y0; $yy -le $y1 -and -not $found; $yy++) {
+                        $base = $yy * $w
+                        for ($xx = $x0; $xx -le $x1; $xx++) { if ($tpl[$base + $xx]) { $found = $true; break } }
+                    }
+                    if ($found) { $hitL++ }
+                }
+            }
+            if ($tv) {
+                $nt++
+                if ($lv) { $hitT++ }
+                else {
+                    $found = $false
+                    for ($yy = $y0; $yy -le $y1 -and -not $found; $yy++) {
+                        $base = $yy * $w
+                        for ($xx = $x0; $xx -le $x1; $xx++) { if ($live[$base + $xx]) { $found = $true; break } }
+                    }
+                    if ($found) { $hitT++ }
+                }
+            }
+        }
+    }
+    if ($nl -eq 0 -or $nt -eq 0) { return 1.0 }
+    $p = $hitL / $nl; $rc = $hitT / $nt
+    if (($p + $rc) -eq 0) { return 1.0 }
+    return 1.0 - (2 * $p * $rc / ($p + $rc))
+}
 function Import-WxBtnTemplates {
     $a = Get-WxAssetsDir
     $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1

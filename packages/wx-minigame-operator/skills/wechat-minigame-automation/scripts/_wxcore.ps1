@@ -77,6 +77,7 @@ function Invoke-WxProbe {
     param([int]$Pid2 = 0, [switch]$Debug, [string]$Img = "", [switch]$Quick)
 
     $clientStr = ""
+    $imgScaled = $false   # 画面是否经过缩放重采样（决定要不要跑容差层，见下方；S=1 时保持零开销）
     if ($Img -ne "") {
         if (-not (Test-Path $Img)) { return (New-WxProbeResult -ExitCode 4 -Err "image not found: $Img") }
         $bmp = New-Object System.Drawing.Bitmap $Img
@@ -86,6 +87,7 @@ function Invoke-WxProbe {
             return (New-WxProbeResult -ExitCode 4 -Err "image ${iw}x${ih} 过小（宽须>=$($WX_MIN_CLIENT_W)），-Img 需传完整客户端区截图")
         }
         if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
+            $imgScaled = $true
             $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
             if (-not [object]::ReferenceEquals($norm, $bmp)) { $bmp.Dispose() }
             $bmp = $norm
@@ -97,6 +99,9 @@ function Invoke-WxProbe {
         $geo = Get-ClientGeometry $h
         if (-not (Test-WxMinClientW $geo.W)) { return (New-WxProbeResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，探测拒读") }
         $clientStr = "client=$($geo.W)x$($geo.H) origin=$($geo.OX),$($geo.OY) scale=$([math]::Round($geo.S,4))"
+        # S=1（客户区就是 1138x653 画布）时完全不重采样，像素零误差 ⇒ 不必跑容差层。
+        #   阈值 0.02：1138x708 是 1.0000；用户常用 1024x642 是 0.8989、1252x779 是 1.1002，都远超。
+        $imgScaled = ([math]::Abs($geo.S - 1) -gt 0.02)
         $bmp = Get-DesignBitmap $geo
         # 遮挡守卫（事件4/15）：网格采样色彩多样性，整屏纯色=最小化/遮挡/锁屏
         $distinct = @{}
@@ -168,6 +173,62 @@ function Invoke-WxProbe {
     $dGear = [math]::Round((Get-WxJaccard $liveGear $tpl.Gear), 3)
     $齿轮可见 = ($dGear -le 0.60)
     $战斗按钮可见 = ($齿轮可见 -or (($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) -or ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10)))
+    $bw = $WX_BTN_X1 - $WX_BTN_X0 + 1; $bh = $WX_BTN_Y1 - $WX_BTN_Y0 + 1
+    $isTol = $false   # 距离值是否来自容差尺度（决定末段判定阈值，见下方 $thr/$gap）
+
+    # ═══ 兜底第 1 层：容差判定（2026-11-08 19:2x 新增）——专治窗口缩放导致的 1px 错位 ═══
+    # 为什么必须有这层：Jaccard 要求像素完全重合，白掩码只占区域 15~20%，错 1px 就崩
+    #   （同图人为平移 1px 实测 0.000→0.520）。而窗口≠设计尺寸时 1px 错位是**必然**的：
+    #   ① 抓图起点 Round(OFFX) 把 0.51px 黑边取整成 1px；
+    #   ② raw 1023→设计 1138 是非整数倍放大（×1.11241），最近邻按 1.1124 复制行列，
+    #      局部相位在 0~1.1px 摆动 —— 不是整体统一平移，所以搜索层的 dx/dy 也补不掉。
+    # 实测（窗口 1024x642，S=0.899）：自动按钮 Jaccard 0.481（离阈值 0.60 只剩 0.12，随时可能翻）
+    #   → 加 1px 容差后 0.024；齿轮 0.211 → 0.005。
+    # 阈值 0.25 的来历（2026-11-08 19:3x 实测标定，**别按感觉调**）：
+    #   正样本（缩放 0.899 的战斗/结算画面）：齿轮 0.005~0.024、按钮 0.024~0.071；
+    #   负样本（实时主城画面，齿轮区是白色头像+绿徽章，最容易像）：r=1 gear 0.536 / on 0.569 / off 0.607，
+    #     r=2 gear 0.430 / on 0.401 / off 0.431。
+    #   0.25 落在 0.08 与 0.40 之间，两侧余量 ≥0.15；早期试过 0.35，主城 r=2 的 0.401 只差 0.05，太险。
+    # ⚠ 顺序=先用齿轮过滤：齿轮是单态结构最稳，且**战斗画面必有齿轮**；齿轮距离 ≥0.50 说明根本不是
+    #   战斗画面（主城 0.536 就是这类），此时连按钮都不必算，省 2 次比对（每次约 0.25s）。
+    # ⚠ 开/关判定不能沿用「两态差 ≥0.10」：容差尺度上两态只差 0.071（精确 Jaccard 是 0.48）。
+    #   ⇒ 改成「取更小的那态」，min ≤ 阈值即认为按钮在，并据更小的那态判开/关。
+    # ⚠ 只在画面被缩放重采样时才进来（$imgScaled）；S=1 的精确判据已经够用，零额外开销。
+    # ⚠ 第 2 道门（$dGear ≤ 0.65）：齿轮精确距离已经明显不像的画面（主城 0.79~0.81）直接不进。
+    #   缩放错位场景的齿轮精确距离在 0.21 量级（1024x642 实测），远低于 0.65，不会误挡。
+    #   不加这道门时 801x499 主城要 3.7s（6 次容差比对全跑），加门后约 0.4s。
+    # ⚠ 第 3 道门（$btnDecided）：**齿轮已命中、但按钮两态分不出来**时也必须进来。
+    #   2026-11-08 19:3x 实测撞到：窗口 801x499 战斗画面 gear=0.241（齿轮稳稳命中）但
+    #   on=0.547 / off=0.642，差值只有 0.095 < 0.10 ⇒ 精确判据定不了开/关，状态落 UNKNOWN。
+    #   这是「齿轮可见 ≠ 状态可知」的缝，容差层必须补上。
+    $btnDecided = (($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) -or ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10))
+    $dminPre = [math]::Min([math]::Min($dOn, $dOff), $dGear)
+    $tolThr = 0.25
+    if ($imgScaled -and $dGear -le 0.65 -and $dminPre -le 0.87 -and (-not $齿轮可见 -or -not $btnDecided)) {
+        foreach ($r in 1, 2) {
+            if ($齿轮可见 -and $btnDecided) { break }
+            $tG = 9.0
+            if (-not $齿轮可见) {
+                $tG = Get-WxTolDist $liveGear $tpl.Gear $gw $gh $r
+                if ($tG -le $tolThr) {
+                    $dGear = [math]::Round($tG, 3); $齿轮可见 = $true; $战斗按钮可见 = $true; $isTol = $true
+                    continue
+                }
+                # 齿轮已明确不像（≥0.50）⇒ 不是战斗画面，别浪费两次按钮比对。
+                #   ⚠ 这个 break 必须在 if 里：齿轮已命中时 $tG 还是初值 9.0，
+                #     放外面会把「齿轮 OK 但按钮态没定」的情况直接掐死（19:3x 801x499 实测踩过）。
+                if ($tG -ge 0.50) { break }
+            }
+            if (-not $btnDecided) {
+                $tOn = Get-WxTolDist $live $tpl.On $bw $bh $r
+                $tOff = Get-WxTolDist $live $tpl.Off $bw $bh $r
+                if ([math]::Min($tOn, $tOff) -le $tolThr) {
+                    $dOn = [math]::Round($tOn, 3); $dOff = [math]::Round($tOff, 3)
+                    $战斗按钮可见 = $true; $isTol = $true; $btnDecided = $true
+                }
+            }
+        }
+    }
 
     # 容差搜索（2026-11-08 15:4x 新增，起因=练习模式战斗画面候选恒 UNKNOWN）。
     #   实测结论（9 张离线图逐张搜最优位置）：整列按钮在真实画面之间**会抖**，最优位置落在
@@ -177,7 +238,9 @@ function Invoke-WxProbe {
     #   ⇒ 常量位置命中失败时，在 ±12px 内按 4px 步长找一次「最像齿轮」的位置（7×7=49 次，约 0.2s），
     #     拿那个位移同时算开/关两态。齿轮是单态、结构最稳定，所以用它当锚点。
     #   ⚠ 只在失败路径跑：正常画面一次都不会进来，别把这段挪到主路径上（每秒探针扛不住）。
-    if (-not $战斗按钮可见) {
+    #   ⚠ 2026-11-08 19:3x 加同一道门槛（$dminPre ≤ 0.87）：负样本（主城/选角页/弹窗）会在 98 次
+    #     全区域比对上烧掉 4~5 秒，而它们本来就不可能命中。加门后负样本探针回到 0.3s 级。
+    if (-not $imgScaled -and -not $战斗按钮可见 -and $dminPre -le 0.87) {
         $bestGear = 9.0; $bestDx = 0; $bestDy = 0
         foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
             $gy = $WX_GEAR_Y0 + $dy
@@ -219,12 +282,16 @@ function Invoke-WxProbe {
     }
 
     $bmp.Dispose()
+    # 判据尺度：精确 Jaccard（阈值 0.60，两态差 ≥0.10）／容差 F1（阈值 0.35，两态差 ≥0.01）。
+    #   容差尺度下两态只差 0.071，沿用 0.10 会直接把 AUTO_ON 判成 UNKNOWN（改这层时踩过的点）。
+    $thr = 0.60; $gap = 0.10
+    if ($isTol) { $thr = $tolThr; $gap = 0.01 }
     $state = "UNKNOWN"
     if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
     elseif ($nSettle -ge 10 -and $战斗按钮可见) { $state = "SETTLE_PAGE" }
     elseif ($nSettle -ge 10 -and $nGold -lt 100) { $state = "TOWER_PAGE" }
-    elseif ($dOn -le 0.60 -and ($dOff - $dOn) -ge 0.10) { $state = "AUTO_ON" }
-    elseif ($dOff -le 0.60 -and ($dOn - $dOff) -ge 0.10) { $state = "AUTO_OFF" }
+    elseif ($dOn -le $thr -and ($dOff - $dOn) -ge $gap) { $state = "AUTO_ON" }
+    elseif ($dOff -le $thr -and ($dOn - $dOff) -ge $gap) { $state = "AUTO_OFF" }
     elseif ($nStam -ge 60) { $state = "STAMINA_POP" }
     elseif ($townVotes -ge 2) { $state = "TOWN_PAGE" }
 
