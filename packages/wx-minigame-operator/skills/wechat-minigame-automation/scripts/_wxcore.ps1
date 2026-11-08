@@ -12,13 +12,13 @@ function New-WxProbeResult {
         [int]$ExitCode = 0, [string]$Err = "", [string]$Client = "",
         [string]$State = "UNKNOWN", [string]$Page = "", [string]$Note = "",
         [int]$Gold = 0, [int]$Stam = 0, [int]$Settle = 0, [int]$Side = 0,
-        [double]$DistOn = 0, [double]$DistOff = 0, [double]$DistGear = -1, [int]$Hp = 0,
+        [double]$DistOn = 0, [double]$DistOff = 0, [double]$DistGear = -1,
         [int]$Power = 0, [int]$Welfare = 0, [int]$Shop = 0, [int]$TownVotes = 0
     )
     [pscustomobject]@{
         ExitCode = $ExitCode; Err = $Err; Client = $Client; State = $State; Page = $Page; Note = $Note
         Gold = $Gold; Stam = $Stam; Settle = $Settle; Side = $Side; DistOn = $DistOn; DistOff = $DistOff; DistGear = $DistGear
-        Hp = $Hp; Power = $Power; Welfare = $Welfare; Shop = $Shop; TownVotes = $TownVotes
+        Power = $Power; Welfare = $Welfare; Shop = $Shop; TownVotes = $TownVotes
     }
 }
 
@@ -115,7 +115,6 @@ function Invoke-WxProbe {
     $RX0 = 440; $RY0 = 470; $RX1 = 800; $RY1 = 560      # 金色主按钮区
     $SX0 = 420; $SY0 = 380; $SX1 = 760; $SY1 = 540      # 体力弹窗绿色文字区
     $BX = 900; $BY0 = 225; $BH = 220                     # 结算暗红按钮扫描带
-    $HX0 = 440; $HY0 = 655; $HX1 = 700; $HY1 = 680      # 底部血条区
     $NX0 = 30; $NY0 = 130; $NX1 = 160; $NY1 = 520       # 左侧分类栏白字区
     $TPX0 = 230; $TPY0 = 132; $TPX1 = 370; $TPY1 = 172  # town 战力条暗红
     $TWX0 = 658; $TWY0 = 60; $TWX1 = 735; $TWY1 = 155   # town 福利暗金
@@ -146,7 +145,6 @@ function Invoke-WxProbe {
         return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $qstate -Gold $nGold -Stam $nStam -Settle $nSettle)
     }
 
-    $nHp = Get-WxPxCount $HX0 $HY0 $HX1 $HY1 6
     $nSide = Get-WxPxCount $NX0 $NY0 $NX1 $NY1 3
     $nPower = Get-WxPxCountX2 $TPX0 $TPY0 $TPX1 $TPY1 4
     $nTownW = Get-WxPxCountX2 $TWX0 $TWY0 $TWX1 $TWY1 5
@@ -206,62 +204,17 @@ function Invoke-WxProbe {
     #   且两处模板都是单源，出问题先查模板是否被 UI 改版淘汰。
     $战斗按钮可见 = ($齿轮可见 -and ([math]::Min($dOn, $dOff) -le $thrB))
 
-    # ═══ 兜底：常量位置没认到、但齿轮"有点影"（0.25 < dGear ≤ 0.60）时，±12px 搜一次位置 ═══
-    # 保留理由：写死位置上移/下移 4px 以上时 r=2 兜不住（只能吃 2px）。
-    #   11-01 那张旧图实测偏移 (-8,-4)，就是这类。
-    # ⚠ 门槛 0.60：主城实时 0.43 会进来，实测让它跑整套搜索要 +2s；所以再压一道血条门（下）。
-    # ⚠ 搜到位置后用容差 r=2 复核（搜索本身用精确 Jaccard 只为快速定位，判定仍走容差尺度）。
-    if (-not $战斗按钮可见 -and $dGear -le 0.60 -and $nHp -ge 20) {
-        $bestGear = 9.0; $bestDx = 0; $bestDy = 0
-        foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
-            $gy = $WX_GEAR_Y0 + $dy
-            if ($gy -lt 0) { continue }
-            foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
-                $gx = $WX_GEAR_X0 + $dx
-                if ($gx -lt 0) { continue }
-                $mG = Get-WxBmpMask $bmp $gx $gy $gw $gh
-                $dg = (Get-WxJaccard $mG $tpl.Gear)
-                if ($dg -lt $bestGear) { $bestGear = $dg; $bestDx = $dx; $bestDy = $dy }
-            }
-        }
-        if ($bestGear -le 0.60) {
-            $mGear2 = Get-WxBmpMask $bmp ($WX_GEAR_X0 + $bestDx) ($WX_GEAR_Y0 + $bestDy) $gw $gh
-            $dGear = [math]::Round((Get-WxTolDist $mGear2 $tpl.Gear $gw $gh $TOL_R), 3)
-            if ($dGear -le $thrG) {
-                # 只认齿轮，**不在这里置「战斗类画面」**：这里若直接置 true，就绕过了上面的 AND 双门，
-                #   还会让下游用"名义位置算出来的" $dOn/$dOff 去判 AUTO_ON（未经偏移复核，等于拿错位的值下结论）。
-                # 2026-11-08 代码审查指出该矛盾。现在由下面的按钮复核来定稿：
-                #   复核通过 → 战斗类画面成立 + dOn/dOff 用复核值；复核不通过 → 落 UNKNOWN（分不出开/关就不猜）。
-                $齿轮可见 = $true
-            }
-            # 自动战斗按钮**单独搜**：它与齿轮的位移量并不相同（11-01 图齿轮 7px、按钮 7/4px），
-            #   套齿轮的位移会差 3px。判据取两态更小的那个，且要 ≤ 阈值。
-            $bestAuto = 9.0; $bestVOn = 9.0; $bestVOff = 9.0
-            foreach ($dy in -12, -8, -4, 0, 4, 8, 12) {
-                $by = $WX_BTN_Y0 + $dy
-                if ($by -lt 0) { continue }
-                foreach ($dx in -12, -8, -4, 0, 4, 8, 12) {
-                    $bx = $WX_BTN_X0 + $dx
-                    if ($bx -lt 0) { continue }
-                    $mB = Get-WxBmpMask $bmp $bx $by $bw $bh
-                    $vOn = (Get-WxJaccard $mB $tpl.On)
-                    $vOff = (Get-WxJaccard $mB $tpl.Off)
-                    $vMin = [math]::Min($vOn, $vOff)
-                    if ($vMin -lt $bestAuto) { $bestAuto = $vMin; $bestVOn = $vOn; $bestVOff = $vOff; $bestBx = $bx; $bestBy = $by }
-                }
-            }
-            if ($bestAuto -le 0.60) {
-                $mB2 = Get-WxBmpMask $bmp $bestBx $bestBy $bw $bh
-                $tOn = [math]::Round((Get-WxTolDist $mB2 $tpl.On $bw $bh $TOL_R), 3)
-                $tOff = [math]::Round((Get-WxTolDist $mB2 $tpl.Off $bw $bh $TOL_R), 3)
-                if ([math]::Min($tOn, $tOff) -le $thrB) {
-                    $dOn = $tOn; $dOff = $tOff
-                    $战斗按钮可见 = $true
-                }
-            }
-        }
-    }
-
+    # ═══ 位置兜底层已删除（2026-11-08 21:0x 用户令）═══
+    # 原实现：常量位置没认到时在 ±12px 内搜 49×2 次最像位置，入口门槛用「底部血条像素 ≥20」。
+    # 删除原因三条：
+    #   ① 血条当判定条件是**明令禁止**的（主档「血条像素当判定条件」已全删，自动战斗与血量零关系）——
+    #      本层入口正是靠血条区分「战斗画面但位置偏了」和「主城」，没有血条就没有可靠门槛；
+    #   ② 那个门槛本身也不可靠：容差 r=2 之后主城齿轮 0.261~0.522，而真偏移 4px 的战斗画面齿轮也在 0.5 上下，
+    #      两者重叠，任何单靠齿轮的阈值都分不开；
+    #   ③ 它每秒轮询都会跑一次（98 次掩码取样），是把探针从 0.3s 拖到 2s+ 的唯一大头。
+    # 现在靠什么兜位置：容差 r=2 本身（能吃 2px）+ 最小客户区宽 1000（缩放 0.879~1.23，错位 ≤1px）。
+    # 11-06 那三张当年判 UNKNOWN 的图（曾归因为「位置偏 4px」）在 r=2 下已正确识别，说明当年的偏移是缩放采样误差。
+    # ⚠ 真出现「UI 改版整体平移」时不再自动救：会报 UNKNOWN，需重裁模板后重标定（这是对的做法，别再加回搜索）。
     $bmp.Dispose()
     # 判据尺度：统一容差 F1（齿轮门 $thrG=0.20 / 按钮 $thrB=0.25），精确 Jaccard 已全线退役。
     # 开/关怎么分：**取更像的那一态**（谁小算谁），不再要求「两态差 ≥ N」。
@@ -292,7 +245,7 @@ function Invoke-WxProbe {
 
     return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $state -Page $page `
             -Gold $nGold -Stam $nStam -Settle $nSettle -Side $nSide -DistOn $dOn -DistOff $dOff -DistGear $dGear `
-            -Hp $nHp -Power $nPower -Welfare $nTownW -Shop $nShop -TownVotes $townVotes)
+            -Power $nPower -Welfare $nTownW -Shop $nShop -TownVotes $townVotes)
 }
 
 # ================= 弹窗分类器 =================
