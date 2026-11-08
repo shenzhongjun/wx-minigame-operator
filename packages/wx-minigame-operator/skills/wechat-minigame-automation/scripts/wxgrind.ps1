@@ -106,7 +106,20 @@ for ($i = 1; $i -le $Rounds; $i++) {
         "ERR"     { "STOP: probe error (wxprobe failed - 窗口丢失或尺寸不符，见 wxprobe 输出)"; exit 9 }
         "LOGIN"   { "STOP: kicked to login page (exit 7)"; exit 7 }
         "GOLD"    { "STOP: persistent gold dialog (death/idle/login), $($w.Detail)"; exit 6 }
-        "STAMINA" { "STOP: stamina popup"; exit 5 }
+        "STAMINA" {
+            # 2026-11-08（待办 #4）：像素判据分不清「体力不足」和「门票不足」——两种弹窗版式相同。
+            #   停之前做一次 OCR 语义复核，把两者的 reason= 分开：
+            #     TICKET  → 门票/入场材料不足，**该换图继续，不是今天刷完了**（11-08 五角色全栽在这）
+            #     STAMINA → 真体力不足，收工
+            #     UNKNOWN → OCR 没读出（特效遮挡/失败），保守按体力停，标记出来让人一眼看到
+            #   退出码仍用 5（不破契约），区别只在输出的 reason=，编排层按它决定换图还是收工。
+            $sk = Invoke-WxStaminaKind -Pid2 $Pid2
+            if ($sk.Kind -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($sk.Raw)]"; exit 5 }
+            if ($sk.Kind -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($sk.Raw)]"; exit 5 }
+            # 其余一律按「没确认」报，不要写成 confirmed：ERR=抓图/窗口失败，UNKNOWN=读不出。
+            #   （2026-11-08 自审修：原写法会让 ERR 也落到 confirmed 分支，把探针故障误报成体力耗尽。）
+            "STOP: stamina popup, ocr unconfirmed reason=$($sk.Kind) ocr=[$($sk.Raw)] err=[$($sk.Err)]"; exit 5
+        }
         default   { "STOP: unexpected wait result=$($w.Result)"; exit 9 }
     }
     $st = $w.State
@@ -132,7 +145,13 @@ for ($i = 1; $i -le $Rounds; $i++) {
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
         $t = 0; $st = Invoke-ProbeHeal
         while (($enterOk -notcontains $st) -and ($t -lt $EnterWaitSec)) {
-            if ($st -eq "STAMINA_POP") { "STOP: stamina popup"; exit 5 }
+            # 2026-11-08（待办 #4）：同上面 "STAMINA" 分支——先 OCR 复核是门票不足还是体力不足。
+            if ($st -eq "STAMINA_POP") {
+                $skEnter = Invoke-WxStaminaKind -Pid2 $Pid2
+                if ($skEnter.Kind -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($skEnter.Raw)]"; exit 5 }
+                if ($skEnter.Kind -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($skEnter.Raw)]"; exit 5 }
+                "STOP: stamina popup, ocr unconfirmed reason=$($skEnter.Kind) ocr=[$($skEnter.Raw)] err=[$($skEnter.Err)]"; exit 5
+            }
             Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal
         }
         if ($enterOk -contains $st) { $entered = $true; break }

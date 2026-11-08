@@ -276,6 +276,59 @@ function Invoke-WxPopup {
     return (New-WxPopupResult -ExitCode $exitCode -Popup $cls -GoldBtn $goldBtn -OcrRaw $raw)
 }
 
+# ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #4）============
+# IN : 调用方已判 STAMINA_POP（本函数只读不点，不改游戏状态）；窗口在前台或传 -Img
+# OUT: Kind = STAMINA（真体力不足）/ TICKET（门票不足，该换图）/ UNKNOWN（读不出）/ ERR（抓图失败）；Raw 为 OCR 原文
+# 为什么需要：Invoke-WxProbe 的 STAMINA_POP 是**纯像素判据**——「体力弹窗绿色文字区」≥60 像素即命中，
+#   完全不看文案。而游戏里「体力 数量:N」与「冥渊邀请函 数量:N」两种弹窗**版式相同**（正文 + 三个
+#   「前往」按钮），像素判据必然同命中 → 门票不足被误当成「体力刷完」，整轮提前收工。
+#   实证：11-06 角色1 报停时实读 19/100、角色2 68/100（本该换图继续）；11-08 五角色 5/5 全中，
+#   全靠用户特批「每次报停回主城实读体力」人工兜底。
+# 做法：**只在像素已判 STAMINA_POP 时**才做一次 OCR 复核（低频路径，不影响每秒轮询的性能），
+#   正文带 (380,300)-(800,560) 三档判别（**先判门票，门票关键词更特异**）：
+#     含「入场材料」/「邀请函」                → TICKET   门票不足，**该换图不是收工**
+#     含「体力」                              → STAMINA  真体力不足，收工
+#     都不含                                  → UNKNOWN  读不出（特效遮挡/OCR 失败），调用方保守停机
+# 标定样本（4 张，2026-11-08 离线全对，均在 测试图片集\运行截图\）：
+#   弹窗-体力数量1真耗尽-20261106-1015.png        → 含「体力」
+#   弹窗-角色3-体力数量0真耗尽-20261107.png       → 含「体力」
+#   弹窗-冥渊邀请函数量11误判假刷完-20261106-0842.png → 含「入场材料」
+#   剧情关卡页-紫色特效误判体力弹窗-20261106-0825.png → 都无（像素误报负样本）
+# ⚠ 不改 Invoke-WxProbe：那层要快（循环里每秒调一次），把 OCR 塞进去会拖慢整条链路。
+function Invoke-WxStaminaKind {
+    param([int]$Pid2 = 0, [string]$Img = "")
+
+    $tmp = $Img
+    $own = $false
+    if ($tmp -eq "") {
+        $h = Find-GameWindow -Pid2 $Pid2
+        if ($h -eq [IntPtr]::Zero) { return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "window not found (pid=$Pid2)" } }
+        $geo = Get-ClientGeometry $h
+        if (-not (Test-WxMinClientW $geo.W)) {
+            return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "window too small ($($geo.W)x$($geo.H))" }
+        }
+        $bmp = Get-DesignBitmap $geo
+        $tmp = Join-Path $env:TEMP ("wrx_stam_" + [guid]::NewGuid().ToString('N') + ".png")
+        $bmp.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        $own = $true
+    }
+
+    $ocr = Invoke-WxOcr -Img $tmp -X0 380 -Y0 300 -X1 800 -Y1 560
+    if ($own -and (Test-Path $tmp)) { Remove-Item $tmp -Force }
+    if ($ocr.Err) { return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "$($ocr.Err)" } }
+
+    $raw = "$($ocr.Raw)"
+    $kind = "UNKNOWN"
+    # 判别顺序（2026-11-08 4 样本离线标定）：**先判门票再判体力**。
+    #   原因：门票关键词更特异（「入场材料」只在门票弹窗出现），而「体力」是通用词，
+    #   万一门票文案里也带「体力」二字，先判体力会把它误归成"真刷完了"——那正是要修的错误方向。
+    #   ⚠ 不许用单字「冥渊」当关键词：剧情关卡页标题「冥渊入口」会命中（误报负样本实测撞过）。
+    if ($raw.Contains('入场材料') -or $raw.Contains('邀请函')) { $kind = "TICKET" }
+    elseif ($raw.Contains('体力')) { $kind = "STAMINA" }
+    return [pscustomobject]@{ Kind = $kind; Raw = $raw; Err = "" }
+}
+
 # ================= OCR（2026-10-31 迁入，带引擎缓存）=================
 # 原理不变：设计坐标裁剪 → 灰度反相 → 双三次放大 F 倍 → Windows.Media.Ocr(zh-Hans)。
 # ⚠️ 关键优化：OcrEngine 创建（加载 zh-Hans 模型）+ WinRT 程序集加载约 2~2.5s，原实现每次子进程
