@@ -25,7 +25,8 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 - 只改 `packages/<包名>/` 和 `skills/<技能名>/` 源码；部署目录只写不改。
 - 公共库改动按影响面回归；`_wxcore` 函数改动同步核对薄壳。
 - 写码坑看 `references/coding-pitfalls.md`；固化规范看 `references/coding-rules.md`。
-- `.ps1` 落盘即跑 `scripts/devbom.ps1 -Path <文件>`；一批改完跑全仓。
+- `.ps1` 落盘只验**改动的那个文件**：`scripts/devbom.ps1 -Path <文件>`。**全仓扫描只在发版前做一次**——改几十行就把 86 份全扫一遍是白烧 token，2026-11-08 用户点名纠正过。
+- **新引入的英文函数名、新输出的英文值**（如函数 `Invoke-WxStaminaKind`、输出 `reason=TICKET`），同一轮就写进 `开发文档/对照表-英文状态与术语中文说明-2026-11-01.md`；不然下次有人在日志里看到这串英文，没人认得出是什么。
 - 涉钱/账号安全逻辑，先问用户再动。
 
 ### ③ 三道闸

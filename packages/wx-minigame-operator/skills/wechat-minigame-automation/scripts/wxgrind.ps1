@@ -87,18 +87,38 @@ for ($i = 1; $i -le $Rounds; $i++) {
     # 1) 等结算页（2026-11-01 P5b：内联 while → _wxflow.Wait-WxState 状态机）
     #    原手工 while + goldStreak/unkStreak 两个计数器 + 四处 exit 已下沉；
     #    GOLD 三连确认、UNKNOWN 十连全探、体力弹窗、超时的判据与计数行为逐行照搬，零漂移。
-    $w = $null
+    #    2026-11-08 14:00 增补：若等来的是 STAMINA（像素命中），先交给 Resolve-WxStaminaStop 裁定——
+    #      是「资源道具说明」就点空白关掉、回到等待（continue），不再当成体力刷完停机。
     # 复活重入（2026-11-01 第二层，用户定版）：状态机遇 `POPUP_REVIVE` 且授权时会点「立即复活」并返回 REVIVED。
     #   复活后画面回到战斗，但**自动战斗是关着的**——不重开就是接着站桩连环死，把羽毛烧光。故此时必须
     #   ensure auto 后重新等待。封顶 `-ReviveMax`（默认 2）：**整个运行共享配额**（见循环外初始化），
     #   用完则不再授权，遇复活弹窗直接红线 STOP。
     #   ⚠ 复活是消耗资源（羽毛，每天免费领 1 个）的不可逆动作，默认开着，`-Revive $false` 可关。
+    $w = $null
+    #    防死循环：道具说明关掉还能再弹，一轮里最多关 3 次，超了就当异常停机（reason=TOOLTIP_LOOP）。
+    $tooltipCloses = 0
     while ($true) {
-        $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0)
-        if ($w.Result -ne "REVIVED") { break }
-        $reviveLeft--
-        "round ${i}: REVIVED (left=$reviveLeft) -> re-ensure auto"
-        if (-not (Invoke-EnsureAuto)) { "STOP: auto ensure failed after revive"; exit 3 }
+        while ($true) {
+            $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0)
+            if ($w.Result -ne "REVIVED") { break }
+            $reviveLeft--
+            "round ${i}: REVIVED (left=$reviveLeft) -> re-ensure auto"
+            if (-not (Invoke-EnsureAuto)) { "STOP: auto ensure failed after revive"; exit 3 }
+        }
+        if ($w.Result -eq "STAMINA") {
+            $rs = Resolve-WxStaminaStop -Pid2 $Pid2
+            if ($rs.Action -eq "CONTINUE") {
+                $tooltipCloses++
+                if ($tooltipCloses -gt 3) { "STOP: resource tooltip keeps popping ($tooltipCloses times) reason=TOOLTIP_LOOP last=[$($rs.Raw)]"; exit 5 }
+                "round ${i}: resource tooltip closed (#$tooltipCloses), re-wait settle"
+                continue
+            }
+            if ($rs.Reason -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($rs.Raw)]"; exit 5 }
+            if ($rs.Reason -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($rs.Raw)]"; exit 5 }
+            # 其余一律按「没确认」报，不要写成 confirmed：ERR=抓图/窗口失败，UNKNOWN=读不出，TOOLTIP_UNCLOSED=点了空白没关掉。
+            "STOP: stamina popup, ocr unconfirmed reason=$($rs.Reason) ocr=[$($rs.Raw)] err=[$($rs.Err)]"; exit 5
+        }
+        break
     }
     switch ($w.Result) {
         "OK"      { }
@@ -106,20 +126,6 @@ for ($i = 1; $i -le $Rounds; $i++) {
         "ERR"     { "STOP: probe error (wxprobe failed - 窗口丢失或尺寸不符，见 wxprobe 输出)"; exit 9 }
         "LOGIN"   { "STOP: kicked to login page (exit 7)"; exit 7 }
         "GOLD"    { "STOP: persistent gold dialog (death/idle/login), $($w.Detail)"; exit 6 }
-        "STAMINA" {
-            # 2026-11-08（待办 #4）：像素判据分不清「体力不足」和「门票不足」——两种弹窗版式相同。
-            #   停之前做一次 OCR 语义复核，把两者的 reason= 分开：
-            #     TICKET  → 门票/入场材料不足，**该换图继续，不是今天刷完了**（11-08 五角色全栽在这）
-            #     STAMINA → 真体力不足，收工
-            #     UNKNOWN → OCR 没读出（特效遮挡/失败），保守按体力停，标记出来让人一眼看到
-            #   退出码仍用 5（不破契约），区别只在输出的 reason=，编排层按它决定换图还是收工。
-            $sk = Invoke-WxStaminaKind -Pid2 $Pid2
-            if ($sk.Kind -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($sk.Raw)]"; exit 5 }
-            if ($sk.Kind -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($sk.Raw)]"; exit 5 }
-            # 其余一律按「没确认」报，不要写成 confirmed：ERR=抓图/窗口失败，UNKNOWN=读不出。
-            #   （2026-11-08 自审修：原写法会让 ERR 也落到 confirmed 分支，把探针故障误报成体力耗尽。）
-            "STOP: stamina popup, ocr unconfirmed reason=$($sk.Kind) ocr=[$($sk.Raw)] err=[$($sk.Err)]"; exit 5
-        }
         default   { "STOP: unexpected wait result=$($w.Result)"; exit 9 }
     }
     $st = $w.State
@@ -135,7 +141,8 @@ for ($i = 1; $i -le $Rounds; $i++) {
     #   （判据=齿轮单态模板 或 自动按钮双态差值，_wxcore 固化）才算进图。
     #   弹窗不算进图：进图瞬间没有礼包弹窗（用户实测），GOLD_DIALOG/STAMINA_POP 不是「已进入」的证据。
     #   UNKNOWN/登录页/加载中/遮挡/弹窗一律继续轮询，EnterWaitSec 内等不到战斗画面就 exit 2。
-    #   STAMINA_POP 属真停机条件，探到立即 exit 5，不陪跑超时。
+    #   STAMINA_POP 不再等于停机（2026-11-08 14:00 改）：先由 Resolve-WxStaminaStop 裁定——
+    #   资源道具说明（数量>0）就点空白关掉接着等；真不足（数量=0）才 exit 5。
     $enterOk = @('AUTO_ON','AUTO_OFF')
     for ($attempt = 1; $attempt -le $RetryAttempts; $attempt++) {
         $rc = Resolve-WxRetryCoords -Pid2 $Pid2 -EnableScan:$AutoRetry -FallbackX $RetryX -FallbackY $RetryY
@@ -143,14 +150,19 @@ for ($i = 1; $i -le $Rounds; $i++) {
         if (-not $rc.Auto -and $AutoRetry) { Write-Host "retry autoscan failed, fallback fixed ($($rc.X),$($rc.Y))" }
         "round ${i}: click retry (attempt $attempt/$RetryAttempts, target=$($rc.X),$($rc.Y)$(if ($rc.Auto) { ' (auto)' } else { '' }))"
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
-        $t = 0; $st = Invoke-ProbeHeal
+        $t = 0; $st = Invoke-ProbeHeal; $popTries = 0
         while (($enterOk -notcontains $st) -and ($t -lt $EnterWaitSec)) {
-            # 2026-11-08（待办 #4）：同上面 "STAMINA" 分支——先 OCR 复核是门票不足还是体力不足。
+            # 2026-11-08 14:00：同段1——先裁定是不是「资源道具说明」，是就关掉接着等，不是才停。
             if ($st -eq "STAMINA_POP") {
-                $skEnter = Invoke-WxStaminaKind -Pid2 $Pid2
-                if ($skEnter.Kind -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($skEnter.Raw)]"; exit 5 }
-                if ($skEnter.Kind -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($skEnter.Raw)]"; exit 5 }
-                "STOP: stamina popup, ocr unconfirmed reason=$($skEnter.Kind) ocr=[$($skEnter.Raw)] err=[$($skEnter.Err)]"; exit 5
+                $popTries++
+                $rsEnter = Resolve-WxStaminaStop -Pid2 $Pid2 -Attempt $popTries
+                if ($rsEnter.Action -eq "CONTINUE") {
+                    "round ${i}: resource tooltip closed (enter wait #$popTries), keep polling"
+                    Start-Sleep -Milliseconds 500; $t += 1; $st = Invoke-ProbeHeal; continue
+                }
+                if ($rsEnter.Reason -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($rsEnter.Raw)]"; exit 5 }
+                if ($rsEnter.Reason -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($rsEnter.Raw)]"; exit 5 }
+                "STOP: stamina popup, ocr unconfirmed reason=$($rsEnter.Reason) ocr=[$($rsEnter.Raw)] err=[$($rsEnter.Err)]"; exit 5
             }
             Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal
         }

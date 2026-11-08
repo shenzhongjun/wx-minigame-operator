@@ -278,7 +278,8 @@ function Invoke-WxPopup {
 
 # ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #4）============
 # IN : 调用方已判 STAMINA_POP（本函数只读不点，不改游戏状态）；窗口在前台或传 -Img
-# OUT: Kind = STAMINA（真体力不足）/ TICKET（门票不足，该换图）/ UNKNOWN（读不出）/ ERR（抓图失败）；Raw 为 OCR 原文
+# OUT: Kind = TOOLTIP（资源道具说明，点空白关掉即可继续）/ STAMINA（真体力不足）/ TICKET（门票不足，该换图）
+#      / UNKNOWN（读不出）/ ERR（抓图失败）；Raw 为 OCR 原文
 # 为什么需要：Invoke-WxProbe 的 STAMINA_POP 是**纯像素判据**——「体力弹窗绿色文字区」≥60 像素即命中，
 #   完全不看文案。而游戏里「体力 数量:N」与「冥渊邀请函 数量:N」两种弹窗**版式相同**（正文 + 三个
 #   「前往」按钮），像素判据必然同命中 → 门票不足被误当成「体力刷完」，整轮提前收工。
@@ -295,6 +296,15 @@ function Invoke-WxPopup {
 #   弹窗-冥渊邀请函数量11误判假刷完-20261106-0842.png → 含「入场材料」
 #   剧情关卡页-紫色特效误判体力弹窗-20261106-0825.png → 都无（像素误报负样本）
 # ⚠ 不改 Invoke-WxProbe：那层要快（循环里每秒调一次），把 OCR 塞进去会拖慢整条链路。
+# ⚠ 2026-11-08 14:00 现场更正（重要，推翻了 11-08 上午的判断）：
+#   把 3 张「体力/门票弹窗」样本逐张看图核对后发现——**它们根本不是「不足」提示，而是资源道具说明页**
+#   （标题「体力 数量:1」「冥渊邀请函 数量:11」+「基础信息 / 获取途径 / 三行前往」）。
+#   也就是说：像素判据 STAMINA_POP 命中的其实是「点到资源数字后弹出的道具说明」，
+#   只要有人/脚本碰到体力或邀请函数字就会弹，跟「体力刷没刷完」毫无关系。
+#   ⇒ 正确处置不是停机、也不是换图，而是**点空白关掉它然后继续刷**（2026-11-08 14:00 实机验证：
+#     在关卡详情页点 (1060,680) 空白处，提示立即关闭，探针回到 UNKNOWN/WORLD_MAP）。
+#   ⇒ 故新增 TOOLTIP 档，判据取「前往」出现 ≥3 次（获取途径每行一个）或含「基础信息/获取途径」。
+#     真·体力不足提示不会有这套「基础信息+获取途径」结构，落到 STAMINA/UNKNOWN，仍旧停机。
 function Invoke-WxStaminaKind {
     param([int]$Pid2 = 0, [string]$Img = "")
 
@@ -314,19 +324,73 @@ function Invoke-WxStaminaKind {
         $own = $true
     }
 
-    $ocr = Invoke-WxOcr -Img $tmp -X0 380 -Y0 300 -X1 800 -Y1 560
+    # OCR 区域（2026-11-08 14:00 起扩到 y0=170）：**必须带标题和「数量：N」那一行**。
+    #   原来只抓 300~560（正文带），读不到数量，于是「数量:11 点到图标」和「数量:0 真不足」看起来一模一样，
+    #   只能统统当成不足停机。扩到 170 后四张样本全部读得出数量（实测 raw）：
+    #     体力数量1真耗尽  → 「体力数过：1 基础信息…」   （1，属正常：还剩 1 点，关掉继续刷）
+    #     冥渊邀请函数量11 → 「数量：11 基础信息…」      （11，明显是点到图标弹的说明）
+    #     角色3体力数量0   → 「数量：0 基础信息…」      （0，这才是真不足）
+    #     2026-11-08 现场  → 「冥渊還请函（角色绑定）数量：11 基础信息…」
+    $ocr = Invoke-WxOcr -Img $tmp -X0 380 -Y0 170 -X1 800 -Y1 560
     if ($own -and (Test-Path $tmp)) { Remove-Item $tmp -Force }
     if ($ocr.Err) { return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "$($ocr.Err)" } }
 
     $raw = "$($ocr.Raw)"
     $kind = "UNKNOWN"
-    # 判别顺序（2026-11-08 4 样本离线标定）：**先判门票再判体力**。
-    #   原因：门票关键词更特异（「入场材料」只在门票弹窗出现），而「体力」是通用词，
-    #   万一门票文案里也带「体力」二字，先判体力会把它误归成"真刷完了"——那正是要修的错误方向。
+    # ① 先取数量。OCR 常把「数量」读成「数过」「数重」，故用「数+最多2字+冒号+数字」的松匹配。
+    #    读不出数字就返回 -1（下游按 UNKNOWN 保守停机，绝不猜）。
+    $num = -1
+    $mNum = [regex]::Match($raw, '数.{0,2}[:：]\s*(\d+)')
+    if ($mNum.Success) { $num = [int]$mNum.Groups[1].Value }
+    # ② 判「是不是资源道具说明页」：获取途径每行一个「前往」，≥3 个基本可以定；OCR 模糊时
+    #    「基础信息」「获取途径」常被读成「豺料获径」，故只作兜底、不当唯一依据。
+    $goCount = ([regex]::Matches($raw, '前往')).Count
+    $isTooltip = ($goCount -ge 3 -or $raw.Contains('基础信息') -or $raw.Contains('获取途径'))
+    # ③ 分档（2026-11-08 14:00 定版）：
+    #    道具说明 + 数量>0 → TOOLTIP：只是点到了资源数字弹出来的说明，关掉继续刷，**不准停机**。
+    #    道具说明 + 数量=0 → 才是游戏在说「不够了」：邀请函/入场材料→TICKET（换图），否则→STAMINA（收工）。
+    #    道具说明 + 数量读不出 → UNKNOWN（保守停，人看一眼）。
+    #    非道具说明（战斗特效/剧情页误报）→ 保持原判据：门票→TICKET，含「体力」→STAMINA，其余 UNKNOWN。
     #   ⚠ 不许用单字「冥渊」当关键词：剧情关卡页标题「冥渊入口」会命中（误报负样本实测撞过）。
-    if ($raw.Contains('入场材料') -or $raw.Contains('邀请函')) { $kind = "TICKET" }
+    if ($isTooltip) {
+        if ($num -gt 0) { $kind = "TOOLTIP" }
+        elseif ($num -eq 0) {
+            if ($raw.Contains('入场材料') -or $raw.Contains('邀请函')) { $kind = "TICKET" } else { $kind = "STAMINA" }
+        } else { $kind = "UNKNOWN" }
+    } elseif ($raw.Contains('入场材料') -or $raw.Contains('邀请函')) { $kind = "TICKET" }
     elseif ($raw.Contains('体力')) { $kind = "STAMINA" }
-    return [pscustomobject]@{ Kind = $kind; Raw = $raw; Err = "" }
+    return [pscustomobject]@{ Kind = $kind; Raw = $raw; Num = $num; Err = "" }
+}
+
+# ============ 停机前的最终裁定：道具说明 → 关掉继续；其余 → 停机（2026-11-08，待办 #4）============
+# 为什么单独一层：调用方（wxgrind 两处、状态机）只想知道「继续还是停、停的理由」，不想各写一份关闭逻辑。
+#   OUT: Action = CONTINUE（提示已关闭，回去继续等结算/继续轮询）| STOP（该停）
+#        Reason = TOOLTIP | STAMINA | TICKET | UNKNOWN | ERR | TOOLTIP_UNCLOSED；Raw/Err 透传 OCR 结果
+# 关闭方式：点弹窗外空白 (1060,680)（2026-11-08 14:00 关卡详情页实机验证有效）。
+#   关完必须**复探**：万一那是个真弹窗关不掉，或者点空白点出了别的东西，就老实按 STOP 报出去，
+#   绝不假设「点了就等于关掉了」。
+# ⚠ 数量>0 不等于「一定不缺」：`features/dungeon-runs.md` 记着「体力不足点开始战斗只弹『体力 数量:N』」，
+#   即缺口情况下弹出的也是这个说明页、数量也可能是 1/5 这种非零值。
+#   ⇒ 故加 -Attempt：同一处**连续第 2 次**弹同一个说明，就说明关掉还弹回来、是真进不去，
+#     这时按文案判定缺的是邀请函（TICKET）还是体力（STAMINA）停机，不再无限关下去。
+function Resolve-WxStaminaStop {
+    param([int]$Pid2 = 0, [int]$DismissX = 1060, [int]$DismissY = 680, [int]$Attempt = 1)
+
+    $sk = Invoke-WxStaminaKind -Pid2 $Pid2
+    if ($sk.Kind -eq "TOOLTIP" -and $Attempt -ge 2) {
+        $why = if ($sk.Raw.Contains('邀请函') -or $sk.Raw.Contains('入场材料')) { "TICKET" } else { "STAMINA" }
+        return [pscustomobject]@{ Action = "STOP"; Reason = $why; Raw = $sk.Raw; Err = "tooltip popped again (attempt $Attempt) -> treat as shortage" }
+    }
+    if ($sk.Kind -ne "TOOLTIP") {
+        return [pscustomobject]@{ Action = "STOP"; Reason = $sk.Kind; Raw = $sk.Raw; Err = $sk.Err }
+    }
+    $null = Invoke-WxClick -Steps ("{0}:{1}:900" -f $DismissX, $DismissY) -Pid2 $Pid2
+    $pr = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick
+    $after = $pr.State
+    if ($after -eq "STAMINA_POP") {
+        return [pscustomobject]@{ Action = "STOP"; Reason = "TOOLTIP_UNCLOSED"; Raw = $sk.Raw; Err = "still popup after dismiss click" }
+    }
+    return [pscustomobject]@{ Action = "CONTINUE"; Reason = "TOOLTIP"; Raw = $sk.Raw; Err = "" }
 }
 
 # ================= OCR（2026-10-31 迁入，带引擎缓存）=================
