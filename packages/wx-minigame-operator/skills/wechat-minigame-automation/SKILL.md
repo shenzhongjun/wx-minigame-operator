@@ -85,6 +85,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxrelogin.ps1` | **组合重登链（登录链唯一入口，`wxlogin` 已于 2026-10-31 退役并入本脚本）**：礼包弹窗先清场 → GOLD_DIALOG 经 wxpopup 分类（POPUP_IDLE 挂机自动点确定，其余顶号/涉钱/未知红线停机）→ server OCR 轮询登录页 → 进游戏 → 委托 wxcharsel 选角 → 三探针确认主城；已站主城直接返回 `ALREADY_TOWN`（不白等）。登录/选角阶段不弹礼包 | `-Char N -TownTimeoutSec -AssumeGold -Perf` |
 | `wxcharsel.ps1` | **选角专职（2026-10-27 新增，卡表单源）**：起始态自适应进选角页（主城点「选角」带3次重试）→ scr1w/scr2w 判屏 → 按需切屏复核 → 幂等双击目标卡；`-StartGame` 进游戏+town 终态确认，默认停选角页。卡表坐标见 coords.md「角色卡」行（脚本内单源）；**7/8 锁槽红线禁点** | `-Char 1..6 -StartGame` |
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**） | `-Pid2` |
+| `wxguildsign.ps1` | **公会签到链（2026-11-10 新增，五尺寸实机验收）**：公会→公会签到→签到档位→面板 X→返回；每段断言（公会页靠 OCR「公会签到」**或**探针非主城双信号，因探针在公会页会误报 TOWN_PAGE；面板靠 OCR「今日签到」），面板没确认打开就绝不点档位（一点即扣 1000 钻）。已签到时按钮变灰、点击无效=幂等，故不做二次确认 | `-Kind Diamond/Normal/Super -SkipSign -Img` |
 | `wxpoke.ps1` | 轮盘保活戳（按下→拖→回→松；轮盘中心 210,558）。**⚠️ 2026-11-01 起废止，各链路不再调用**：poke 无法重置挂机计时（10-26 实锤，戳了照样弹），战斗中点它没反应，非战斗场景也无必要。仅保留作人工工具；防掉线请靠挂机弹窗自动处置 | `-Pid2 -CX/-CY/-DX/-DY` |
 | `wxautostate.ps1` | 按钮状态判定器（模板匹配核心，-Img 离线；UNKNOWN 且该区有文字时自动调 wxocr autobtn 任务 OCR 兜底，`-NoOcr` 关闭） | `-Pid2 -Img -NoOcr` |
 | `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/容差匹配（`Get-WxTolDist`，允许 2px 邻域）；交互脚本全部 dot-source，禁再复制样板 | — |
