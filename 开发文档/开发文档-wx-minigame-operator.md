@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.1.38**（2026-11-10）：主城判据改为 OCR 身份区（顶部四按钮 ≥2 或 底部四按钮 ≥2，旧的 town 三探针像素投票删除）、新增页面名称区 `pagetitle`、公会链按新口径重写并修 #40；探针字段 `Power/Welfare/Shop/TownVotes` → `TownTop/TownBot`。逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.2.0**（2026-11-10，无代码变更，包内与 v1.1.38 一致）：主城判据改为 OCR 身份区（顶部四按钮 ≥2 或 底部四按钮 ≥2，旧的 town 三探针像素投票删除）、新增页面名称区 `pagetitle`、公会链按新口径重写并修 #40；探针字段 `Power/Welfare/Shop/TownVotes` → `TownTop/TownBot`。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
