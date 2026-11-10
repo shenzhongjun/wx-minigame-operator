@@ -19,8 +19,10 @@ $r = Invoke-WxProbe -Img $Img -Quick:$Quick
 "DistOn   = $($r.DistOn)"
 "DistOff  = $($r.DistOff)"
 "DistGear = $($r.DistGear)   (齿轮单态：<=0.60 即视为战斗画面)"
-$齿轮可见 = ($r.DistGear -le 0.60)
-$自动按钮可见 = (($r.DistOn -le 0.60 -and ($r.DistOff - $r.DistOn) -ge 0.10) -or ($r.DistOff -le 0.60 -and ($r.DistOn - $r.DistOff) -ge 0.10))
-$战斗按钮可见 = ($齿轮可见 -or $自动按钮可见)
-"战斗按钮可见 = $战斗按钮可见    (v1.1.28 双路：齿轮=[$齿轮可见] 或 自动按钮=[$自动按钮可见])"
-"TownVotes= $($r.TownVotes)   (power=$($r.Power) welfare=$($r.Welfare) shop=$($r.Shop))"
+# 2026-11-08 定版口径：齿轮 <=0.20 **且** 按钮两态取小 <=0.25（AND），不再是"任一 0.60"
+$齿轮可见 = ($r.DistGear -le 0.20)
+$自动按钮可见 = ([math]::Min($r.DistOn, $r.DistOff) -le 0.25)
+$战斗按钮可见 = ($齿轮可见 -and $自动按钮可见)
+"战斗按钮可见 = $战斗按钮可见    (齿轮<=0.20=[$齿轮可见] AND 按钮最小<=0.25=[$自动按钮可见])"
+# 2026-11-10 起主城改 OCR 身份区判（旧 TownVotes/Power/Welfare/Shop 字段已删除）
+"TownTop = $($r.TownTop)   TownBot = $($r.TownBot)   (顶部四按钮/底部四按钮命中数；-1=未评估，顶部满票短路)"

@@ -105,30 +105,41 @@ function Get-WxKwHits([string]$text, [string[]]$kws) {
 
 # IN : 游戏窗口在前台（或 -Img 传完整客户区截图）
 # OUT: IsTown / Top(raw+hits) / Bot(raw+hits) / Err
-#      顶部已满票时短路，不再跑底部 OCR（TownBot 记 -1），实机主城因此只付一次 OCR。
+#      顶部已满票时短路，不再跑底部 OCR（Bot 记 '(skipped)'、BotHits=-1），实机主城因此只付一次 OCR。
+#
+# ⚠️ 每个带**按倍数序列试，命中≥2 即停**（2026-11-10 晚补，发布前审查发现）：
+#   单一 F=16 在 S=1.0（1138×708）与 S≈1.25（1420×871）顶部带**整块读空**（实测 hits=0），
+#   于是主城被判成非主城、公会链 A 段直接 exit 2。根因是 OCR 对「框尺寸×倍数」敏感（与 pagetitle 同病）。
+#   实测四个尺寸（1000/1138/1400/1420）：F=8 顶部恒 ≥2 命中，F=12 除 1400 外命中，F=16 两处读空。
+#   故顺序取 8 → 12 → 16，正常主城只跑一次 OCR（F=8），异常时才多试。
+$script:WxTownFs = @(8, 12, 16)
+
+function Get-WxBandBest([int]$Pid2, [string]$Img, [int[]]$Box, [string[]]$Kws) {
+    $best = @{ Raw = ''; Hits = 0; F = 0; Err = '' }
+    foreach ($f in $script:WxTownFs) {
+        $o = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $Box[0] -Y0 $Box[1] -X1 $Box[2] -Y1 $Box[3] -F $f
+        $raw = "$($o.Raw)"
+        $hits = Get-WxKwHits $raw $Kws
+        if ($best.Raw -eq '' -or $hits -gt $best.Hits) { $best = @{ Raw = $raw; Hits = $hits; F = $f; Err = "$($o.Err)" } }
+        if ($hits -ge $script:WxTownMinHits) { return $best }
+    }
+    return $best
+}
+
 function Test-WxTownPage {
     param([int]$Pid2 = 0, [string]$Img = "")
 
-    $oTop = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $script:WxTownTopBox[0] -Y0 $script:WxTownTopBox[1] `
-        -X1 $script:WxTownTopBox[2] -Y1 $script:WxTownTopBox[3] -F 16
-    $topRaw = "$($oTop.Raw)"
-    $topHits = Get-WxKwHits $topRaw $script:WxTownTopKws
-    $err = "$($oTop.Err)"
-
-    if ($topHits -ge $script:WxTownMinHits) {
-        return @{ IsTown = $true; Top = $topRaw; TopHits = $topHits; Bot = '(skipped)'; BotHits = -1; Err = $err }
+    $top = Get-WxBandBest $Pid2 $Img $script:WxTownTopBox $script:WxTownTopKws
+    if ($top.Hits -ge $script:WxTownMinHits) {
+        return @{ IsTown = $true; Top = $top.Raw; TopHits = $top.Hits; Bot = '(skipped)'; BotHits = -1; Err = $top.Err }
     }
 
-    $oBot = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $script:WxTownBotBox[0] -Y0 $script:WxTownBotBox[1] `
-        -X1 $script:WxTownBotBox[2] -Y1 $script:WxTownBotBox[3] -F 16
-    $botRaw = "$($oBot.Raw)"
-    $botHits = Get-WxKwHits $botRaw $script:WxTownBotKws
-    if ("$($oBot.Err)" -ne '') { $err = "$($oBot.Err)" }
-
+    $bot = Get-WxBandBest $Pid2 $Img $script:WxTownBotBox $script:WxTownBotKws
+    $err = if ($top.Err -ne '') { $top.Err } else { $bot.Err }
     return @{
-        IsTown  = ($botHits -ge $script:WxTownMinHits)
-        Top     = $topRaw; TopHits = $topHits
-        Bot     = $botRaw; BotHits = $botHits
+        IsTown  = ($bot.Hits -ge $script:WxTownMinHits)
+        Top     = $top.Raw; TopHits = $top.Hits
+        Bot     = $bot.Raw; BotHits = $bot.Hits
         Err     = $err
     }
 }
@@ -546,30 +557,26 @@ $script:WxOcrTasks = @{
     town = @{ x0 = 140; y0 = 150; x1 = 270; y1 = 205; kind = 'kw'; kw = '选角'; minhit = 2; retry = 2 }
     server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
     # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。
-    # 【2026-11-10 晚 · 改原生取图】图**不再缩放**：按设计坐标 × S 直接从画布抓原生像素（Get-WxRawRegion），
-    #   再按目标字高反推放大倍数（倍数 = clamp(目标字高 / (22 × S), 1, 8)）。
-    #   为什么：旧做法先把整屏缩到 1138×708（S=2 时 2:1 最近邻丢一半像素），再把残图放大 F 倍——
-    #   放大不产生信息。实测 S=1.99 时原生字高 44px，缩到 22px 再吹大，坏档位置还会随 S 漂移。
-    #   改成原生取图后，大窗口直接用真像素，小窗口才放大，S≈2 时倍数自动落到 1。
-    # 仍然三档合并（join）：坏档会随 S 换位，固定一套必然翻车。
-    #   boxes 第 5 位在原生模式=**目标字高**（130/180/260），倍率由 S 反推（不取整，否则某尺寸下三档会塌成同一张）；
-    #   离线 -Img 没有 S，改用 foffline 的旧倍数（6/8/12）。
-    #   为什么目标字高定在 130~260px 这么高：引擎在「字高约 130px 以上」才稳定出行（实测 S=1.993 原生字高 44px 时
-    #   直接喂、或放大到 70/110px 都返回 0 行；放到 132/180/260px 才稳定读到「公 会」）。这与旧设计路径的最终尺寸
-    #   一致（旧路 356×99 放大 6 倍 ≈ 2136 宽、字高 132px），区别只是现在用的是原生像素、不是缩过再吹大的。
+    # 三框 × 三倍数 **合并**（join）：OCR 对「框尺寸 × 放大倍数」极敏感，而且会给出"错的非空结果"——
+    #   同一张公会页在 S=1.0 下 F=8 读成「厶厶」、F=6/F=12/F=16 才读成「公会」；副本页反过来
+    #   F=3~6 全空、F≥8 才读得出。所以不做"读到就收工"，而是三路都跑、非空结果拼成 raw，
+    #   调用方用「含不含关键字」判（含「公会」=公会页），任一路读对就算命中。
+    # 三个倍数都是实测定版（S=窗口宽/1138）：
+    #   F=6  1000/1138/1260/1400 四个尺寸全中（唯一全通的一档，故放第一）
+    #   F=8  1000/1260/1400 中，1138 读成「厶厶」；F=12 1138/1400 中、1000 读成「厶」
+    #   2268×1358（S=1.993）实测：F=6 读「厶」、F=8/12 读对——坏的那一档会随尺寸换位，
+    #   说明是「归一化重采样的光栅差异 × 引擎行切分」的抖动，不是区域偏移。
     # 合并时丢弃长度 <minlen(2) 的段：单字「厶」是切分碎片，留着只会污染 raw。
-    # 边界实测：
-    #   · y0 保留 52：原生模式下会被 Get-WxRawRegion 自动夹到画布顶 55（那 3 行是微信标题栏，
-    #     原生画布里不存在）；离线 -Img 走非原生路径，y0=52 比 55 多留 3 行白边，副本页才读得出「副本」
-    #     （y0=55 时读成「一副．」，丢了「本」字）。所以 52 是给离线口径留的，不是「必须 <55」。
+    # 边界实测（2026-11-10 复核，纠正旧说法）：
+    #   · y0=52 不是「必须」——标题上沿实测在设计 y≈76，y0 取 62 也能读到字；保留 52 是为了留白，
+    #     代价是裁图顶部多出 3 行微信标题栏白边（反色后变成黑带）。曾怀疑黑带是「厶」的成因，
+    #     实测把 y0 改 58/62 反而更不稳（F=6 仍读错或读空），故维持 52，别再拿它当调参旋钮。
     #   · 区域必须留白：收窄到 (62,62)-(340,118) 时公会页读空、副本页读成「副，」。
     # 只回文本不做 HIT 判定，调用方拿 Raw 自行比对（例：含「公会」=公会页）。
     # ⚠ 模态弹窗压屏时整页压暗，此区读空属预期，不能据此判「不是页面」。
     pagetitle = @{
         x0 = 45; y0 = 52; x1 = 400; y1 = 150; kind = 'raw'; f = 6; join = $true; minlen = 2
-        native = $true
-        boxes = @(@(45, 52, 400, 150, 130), @(45, 52, 400, 150, 180), @(45, 52, 400, 150, 260))
-        foffline = @(6, 8, 12)
+        boxes = @(@(45, 52, 400, 150, 6), @(45, 52, 400, 150, 8), @(45, 52, 400, 150, 12))
     }
 }
 
@@ -606,8 +613,8 @@ function Invoke-WxOcrAwait($op, $type) {
 # 单次取图 + 识别（不做 retry，retry 由 Invoke-WxOcr 外层循环处理）
 function Invoke-WxOcrOnce {
     param([int]$Pid2 = 0, [string]$Img = "", [string]$Task = "", [int]$X0 = 0, [int]$Y0 = 56,
-        [int]$X1 = 200, [int]$Y1 = 115, [double]$F = 8, [switch]$NoInvert, [string]$Kind = "raw",
-        $TaskDef = $null, [switch]$Debug, [switch]$Native)
+        [int]$X1 = 200, [int]$Y1 = 115, [int]$F = 8, [switch]$NoInvert, [string]$Kind = "raw",
+        $TaskDef = $null, [switch]$Debug)
 
     if ($Img -ne "") {
         if (-not (Test-Path $Img)) { return (New-WxOcrResult -ExitCode 4 -Err "image not found: $Img" -Task $Task -Kind $Kind) }
@@ -628,13 +635,7 @@ function Invoke-WxOcrOnce {
         if (-not (Test-WxMinClientW $geo.W)) {
             return (New-WxOcrResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，OCR 拒读" -Task $Task -Kind $Kind)
         }
-        if ($Native) {
-            # 原生模式：按设计坐标 × S 直接抓原生像素（不缩回设计尺寸）。抓到即整块，后续 crop 变 1:1。
-            $bmp = Get-WxRawRegion $geo $X0 $Y0 $X1 $Y1
-            $X0 = 0; $Y0 = 0; $X1 = $bmp.Width - 1; $Y1 = $bmp.Height - 1
-        } else {
-            $bmp = Get-DesignBitmap $geo
-        }
+        $bmp = Get-DesignBitmap $geo
     }
 
     if ($X1 -ge $bmp.Width -or $Y1 -ge $bmp.Height -or $X0 -lt 0 -or $Y0 -lt 0 -or $X0 -gt $X1 -or $Y0 -gt $Y1) {
@@ -655,11 +656,7 @@ function Invoke-WxOcrOnce {
         }
     }
     $bmp.Dispose()
-    # 倍数允许小数（原生模式按目标字高反推，常落在 1.6/2.4 这种值上）：位图尺寸取整，倍率本身不取整，
-    # 否则不同目标字高在某个窗口尺寸下会被 round 成同一个倍数，三档退化成同一张图。
-    $bigW = [int][math]::Max(1, [math]::Round($bw * $F))
-    $bigH = [int][math]::Max(1, [math]::Round($bh * $F))
-    $big = New-Object System.Drawing.Bitmap $bigW, $bigH
+    $big = New-Object System.Drawing.Bitmap ($bw * $F), ($bh * $F)
     $gr = [System.Drawing.Graphics]::FromImage($big)
     $gr.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $gr.DrawImage($gs, 0, 0, $big.Width, $big.Height)
@@ -731,36 +728,15 @@ function Invoke-WxOcr {
         $attempts = $retryN + 1
     }
 
-    # 多框 / 多倍数（2026-11-10，pagetitle 用）：任务配了 boxes 就按顺序逐块试，结果按 join 规则合并。
-    # 第 5 个元素在「非原生模式」下是放大倍数；在「原生模式」下是**目标字高(px)**，倍数由 S 反推：
-    #   倍数 = clamp(目标字高 / (设计字高22 × S), 1, 8)
-    # 为什么要多档：同一张公会页，S=1 时 F=8 读成「厶厶」而 F=6/12 读对；S=1.993 时反过来 F=6 读错。
-    # 坏档会随尺寸换位，所以固定一套参数必然在某个尺寸翻车，必须多档合并。
+    # 多框回退（2026-11-10，pagetitle 用）：任务配了 boxes 就按顺序逐框试，读到非空文本即停。
+    # 每个框可带自己的放大倍数（第 5 个元素），不带则用任务的 f。
+    # 为什么要回退：OCR 对不同（框尺寸 × 放大倍数）组合敏感——同一张公会页，
+    #   宽框 F=16 读空、F=8 读成「公会」；副本页反过来只有 F≥8 能读。主框命中就不跑备用框。
     $boxList = @()
-    # 原生模式（2026-11-10 新增）：图不缩放，设计坐标 × S 直接贴原生像素；-Img 离线图没有 S，强制关掉。
-    $useNative = ($null -ne $t -and $t.Contains('native') -and [bool]$t.native -and $Img -eq "")
-    $sN = 1.0
-    if ($useNative) {
-        $hN = Find-GameWindow -Pid2 $Pid2
-        if ($hN -eq [IntPtr]::Zero) { return (New-WxOcrResult -ExitCode 1 -Err "window not found (pid=$Pid2)" -Task $Task -Kind $kind) }
-        $sN = (Get-ClientGeometry $hN).S
-    }
     if ($null -ne $t -and $t.Contains('boxes')) {
-        $i = 0
         foreach ($bx in $t.boxes) {
-            $v5 = if ($bx.Count -ge 5) { [int]$bx[4] } else { $F }
-            if ($useNative) {
-                # 目标字高 → 倍率，**不取整**（取整会让三档在某个尺寸下塌成同一张图）
-                $bf = [double]$v5 / (22.0 * $sN)
-                if ($bf -lt 1) { $bf = 1 }
-                if ($bf -gt 16) { $bf = 16 }
-            } else {
-                $bf = $v5
-                # 离线/非原生模式：任务若另配了 foffline，就按序号取旧口径倍数（离线图没有 S，目标字高无意义）
-                if ($null -ne $t -and $t.Contains('foffline') -and $i -lt $t.foffline.Count) { $bf = [int]$t.foffline[$i] }
-            }
+            $bf = if ($bx.Count -ge 5) { [int]$bx[4] } else { $F }
             $boxList += , @([int]$bx[0], [int]$bx[1], [int]$bx[2], [int]$bx[3], $bf)
-            $i++
         }
     } else {
         $boxList += , @($X0, $Y0, $X1, $Y1, $F)
@@ -775,7 +751,7 @@ function Invoke-WxOcr {
     foreach ($bx in $boxList) {
         $X0 = $bx[0]; $Y0 = $bx[1]; $X1 = $bx[2]; $Y1 = $bx[3]; $boxF = $bx[4]
         for ($a = 1; $a -le $attempts; $a++) {
-            $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $boxF -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug -Native:$useNative
+            $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $boxF -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug
             if ($current.Err) { return $current }
             $last = $current
             if ($current.Hit) { return $current }

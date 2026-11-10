@@ -353,27 +353,6 @@ function Get-DesignRegion {
     return $dst
 }
 
-# ---- 原生区域抓图（2026-11-10 新增）：图**不缩放**，用设计坐标 × S 直接贴到原生像素上 ----
-# 与 Get-DesignRegion 的区别只有一句：这里**不做缩回设计尺寸**那一步，保留窗口的全部像素。
-# 用途：OCR。字高在设计坐标约 22px，窗口 S=2 时原生有 44px 真实像素；先缩到 22 再放大只会丢信息。
-# ⚠ y0 会被夹到 CHROME（画布顶）：设计坐标 0~54 那一条是微信标题栏，在原生画布里根本不存在。
-# 调用方拿到的是「原生分辨率」位图，尺寸随窗口变，别把它当设计坐标位图用。
-function Get-WxRawRegion {
-    param($g, [int]$x0, [int]$y0, [int]$x1, [int]$y1)
-    if ($y0 -lt $g.CHROME) { $y0 = $g.CHROME }
-    if ($y1 -le $y0) { $y1 = $y0 + 1 }
-    $dw = $x1 - $x0 + 1; $dh = $y1 - $y0 + 1
-    $sw = [math]::Max(1, [int][math]::Round($dw * $g.S))
-    $sh = [math]::Max(1, [int][math]::Round($dh * $g.S))
-    $sx = [int][math]::Round($g.OFFX + $x0 * $g.S)
-    $sy = [int][math]::Round($g.CANVASTOP + ($y0 - $g.CHROME) * $g.S)
-    $src = New-Object System.Drawing.Bitmap $sw, $sh
-    $gr = [System.Drawing.Graphics]::FromImage($src)
-    $gr.CopyFromScreen($g.OX + $sx, $g.OY + $sy, 0, 0, (New-Object System.Drawing.Size $sw, $sh))
-    $gr.Dispose()
-    return $src
-}
-
 # ---- 资产目录（包内相对定位，禁止绝对路径）----
 function Get-WxAssetsDir { Join-Path (Split-Path -Parent $PSScriptRoot) 'assets' }
 
