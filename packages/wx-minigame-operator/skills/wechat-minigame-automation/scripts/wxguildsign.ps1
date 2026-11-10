@@ -14,18 +14,18 @@
 #   Normal(1万金币) / Super(10 红票) 两档坐标由三卡等距外推，**未实测**，首次使用须截图核对。
 #
 # 判据（不通过即截图 + exit 9，绝不盲点）：
-#   A 起点    ：Test-GsTown 为真（探针 TOWN_PAGE **且** 底部工具栏 OCR 命中）
+#   A 起点    ：Test-WxTownPage（_wxcore 唯一实现：顶部四按钮 ≥2 或 底部四按钮 ≥2）
 #   B 公会页  ：wxocr -Task pagetitle 读到标题含「公会」——**唯一权威判据**
 #               （探针在公会页会误报 TOWN_PAGE，不能用作判据；见 coords.md「页面名称区」）
 #   C 面板    ：不做断言（面板与签到按钮都大，正常点得到；用户 2026-11-10 定）
 #   D 签到结果：软断言——档位标签条灰化（R≈G≈B）即 SIGN=SIGNED，否则 SIGN=UNKNOWN 但**不中断**
-#   E 末态    ：Test-GsTown 为真（与 A 同一函数、同一条件；循环内与循环后都只认它）
+#   E 末态    ：Test-WxTownPage（与 A 同一函数；循环内与循环后都只认它，修 bug #40）
 #
-# 🚨 主城判据的三态（2026-11-10 修 bug #40）：
-#   「标题不含公会」是**否定式**判据，OCR 读空/读错都算成立 → 会把「还停在公会页」判成主城。
-#   所以主城一律用**肯定式**双信号：探针 TOWN_PAGE（2/3 阳性）+ 底部工具栏 OCR 命中
-#   「角色/强化/冒险/背包」≥2 个。主城实测读到「角色强化冒险背包」；公会页同区只读到
-#   「发布招募」（右下角招募金钮），0 命中；面板/弹窗压暗时读空，同样 0 命中 → 一律判「不是主城」。
+# 🚨 主城为什么只能用肯定式判据（bug #40 根因）：
+#   旧写法是「探针 TOWN_PAGE 且 标题不含公会」，「不含公会」是否定式——OCR 读空也成立，
+#   而探针在公会页又误报 TOWN_PAGE，两者一叠就把「还停在公会页」判成主城，报出假的 GUILD_SIGN_OK。
+#   现在主城身份只由 Test-WxTownPage 判：必须**看到主城独有文字**（顶部 福利/活动/商城/交易行
+#   或 底部 角色/强化/冒险/背包，各 ≥2 命中），读空一律「不是主城」。
 #
 # 为什么不再重试点击公会坐标：**在公会页上 (1012,664) 正好是「发布招募」**，重复点会拉起聊天+官方交流群
 #   二维码层并压暗整页（2026-11-10 实测，曾被误记为「公会页自带形态」）。所以 B 段只轮询读标题，不重点。
@@ -50,12 +50,7 @@ $GI_KIND = @{
 $GI_TITLE_KW = '公会'                   # 公会页标题关键字（pagetitle 任务已内置区域）
 $GI_BTN_BOX = @(500, 566, 670, 598)     # 档位标签条（判灰化）
 $GI_GRAY_MIN = 0.50                     # 灰化占比下限=签到成功（实测：已签到 220/220/220 纯灰；可点态暖黄）
-
-# ---- 主城正判据：底部工具栏（只存在于主城）----
-# 区域盖住「角色/强化/冒险/背包」四个标签，y 上沿 640 给行检测留白、下沿 695 避开画布边。
-$GI_TOWN_OCR = @(760, 640, 1135, 695)
-$GI_TOWN_KWS = @('角色', '强化', '冒险', '背包')   # 不用「公会」：公会页右下「发布招募」同区，会污染
-$GI_TOWN_MINKW = 2                                 # 至少命中 2 个标签才算主城（单标签易被其它界面串到）
+# 主城身份区（顶部四按钮 / 底部四按钮）已收进 _wxcore.Test-WxTownPage，本脚本不再持有私有判据。
 
 # 标签条颜色占比：gray=已签到（R≈G≈B 的中性灰）/ warm=可点击（暖黄，R 明显高于 B）
 # 区域按入参给：离线跑整图时传设计坐标，实机跑 Get-DesignRegion 裁出的位图时传 0..宽-1
@@ -77,18 +72,15 @@ function Get-GsBtnTone([System.Drawing.Bitmap]$bmp, [int]$x0, [int]$y0, [int]$x1
     return @{ Gray = [math]::Round($gray / $tot, 3); Warm = [math]::Round($warm / $tot, 3) }
 }
 
-# ---- 离线诊断：对归一化截图跑名称区 + 档位标签条 + 主城工具栏，不碰窗口 ----
+# ---- 离线诊断：对归一化截图跑名称区 + 主城身份区 + 档位标签条，不碰窗口 ----
 if ($Img -ne '') {
     if (-not (Test-Path $Img)) { "ERR: image not found ($Img)"; exit 2 }
     $oDiag = Invoke-WxOcr -Img $Img -Task pagetitle
-    $oBarDiag = Invoke-WxOcr -Img $Img -X0 $GI_TOWN_OCR[0] -Y0 $GI_TOWN_OCR[1] -X1 $GI_TOWN_OCR[2] -Y1 $GI_TOWN_OCR[3] -F 16
-    $barDiag = "$($oBarDiag.Raw)"
-    $hitsDiag = 0
-    foreach ($k in $GI_TOWN_KWS) { if (Test-WxKwHit $barDiag $k) { $hitsDiag++ } }
+    $vTown = Test-WxTownPage -Img $Img
     $bmpDiag = New-Object System.Drawing.Bitmap $Img
     $tone = Get-GsBtnTone $bmpDiag $GI_BTN_BOX[0] $GI_BTN_BOX[1] $GI_BTN_BOX[2] $GI_BTN_BOX[3]
     $bmpDiag.Dispose()
-    "IMGREPORT pagetitle=[$($oDiag.Raw)] bar=[$barDiag] hits=$hitsDiag townbar=$($hitsDiag -ge $GI_TOWN_MINKW) gray=$($tone.Gray) warm=$($tone.Warm) ($Img)"
+    "IMGREPORT pagetitle=[$($oDiag.Raw)] top=[$($vTown.Top)] topHits=$($vTown.TopHits) bot=[$($vTown.Bot)] botHits=$($vTown.BotHits) town=$($vTown.IsTown) gray=$($tone.Gray) warm=$($tone.Warm) ($Img)"
     exit 0
 }
 
@@ -121,20 +113,15 @@ function Get-GsTitle() {
     return @{ Raw = "$($oTitle.Raw)"; IsGuild = (Test-WxKwHit "$($oTitle.Raw)" $GI_TITLE_KW) }
 }
 
-# 主城判定（A/E 段唯一入口，肯定式双信号）
-# 返回 IsTown 的同时把三路证据都带出来，失败日志能直接看出是「探针不是主城」还是「工具栏没命中/读空」。
+# 主城判定（A/E 段唯一入口）——薄封装 _wxcore.Test-WxTownPage，本脚本不再自带判据。
+# 失败日志要把两路证据都打出来，才看得出是「顶部没命中」还是「两路都读空」。
 function Test-GsTown() {
-    $st = (Invoke-WxProbe -Pid2 $Pid2).State
-    $oBar = Invoke-WxOcr -Pid2 $Pid2 -X0 $GI_TOWN_OCR[0] -Y0 $GI_TOWN_OCR[1] -X1 $GI_TOWN_OCR[2] -Y1 $GI_TOWN_OCR[3] -F 16
-    $bar = "$($oBar.Raw)"
-    $hits = 0
-    foreach ($k in $GI_TOWN_KWS) { if (Test-WxKwHit $bar $k) { $hits++ } }
+    $v = Test-WxTownPage -Pid2 $Pid2
     return @{
-        IsTown = ($st -eq 'TOWN_PAGE' -and $hits -ge $GI_TOWN_MINKW)
-        State  = $st
-        Bar    = $bar
-        Hits   = $hits
-        Err    = "$($oBar.Err)"
+        IsTown  = $v.IsTown
+        Top     = $v.Top;  TopHits = $v.TopHits
+        Bot     = $v.Bot;  BotHits = $v.BotHits
+        Err     = $v.Err
     }
 }
 function Stop-GsFail([string]$step, [string]$detail) {
@@ -144,13 +131,12 @@ function Stop-GsFail([string]$step, [string]$detail) {
     exit 9
 }
 
-# --- A段：起点必须是主城（探针 + 底部工具栏 OCR，双信号）---
+# --- A段：起点必须是主城（Test-WxTownPage：顶部四按钮 ≥2 或 底部四按钮 ≥2）---
 $vA = Test-GsTown
-"START state=$($vA.State) bar=[$($vA.Bar)] hits=$($vA.Hits) town=$($vA.IsTown)"
+"START top=[$($vA.Top)] topHits=$($vA.TopHits) bot=[$($vA.Bot)] botHits=$($vA.BotHits) town=$($vA.IsTown)"
 if (-not $vA.IsTown) {
-    $whyA = if ($vA.State -ne 'TOWN_PAGE') { "探针 state=$($vA.State)" }
-            elseif ($vA.Err -ne '') { "工具栏 OCR 失败：$($vA.Err)" }
-            else { "工具栏 OCR 未命中/读空（hits=$($vA.Hits) bar=[$($vA.Bar)]）" }
+    $whyA = if ($vA.Err -ne '') { "主城身份区 OCR 失败：$($vA.Err)" }
+            else { "顶部命中 $($vA.TopHits)/4、底部命中 $($vA.BotHits)/4，均未达 2" }
     "ERR: 起点不是主城（$whyA），请先回城再跑"; exit 2
 }
 
@@ -192,18 +178,18 @@ Invoke-GsClick $GI_PANEL_X[0] $GI_PANEL_X[1] 1400
 # 加上「标题读空≠不是公会页」，仍会假报 OK）。这里只认 $okTown，它只由 Test-GsTown 置真。
 $okTown = $false
 $vE = $null
+$tE = $null
 for ($iBack = 1; $iBack -le 3; $iBack++) {
     Invoke-GsClick $GI_BACK[0] $GI_BACK[1] 2200
     $vE = Test-GsTown
     $tE = Get-GsTitle
-    "  back#$iBack state=$($vE.State) bar=[$($vE.Bar)] hits=$($vE.Hits) title=[$($tE.Raw)] town=$($vE.IsTown)"
+    "  back#$iBack top=[$($vE.Top)] topHits=$($vE.TopHits) bot=[$($vE.Bot)] botHits=$($vE.BotHits) title=[$($tE.Raw)] town=$($vE.IsTown)"
     if ($vE.IsTown) { $okTown = $true; break }
 }
-"RETURN state=$($vE.State) bar=[$($vE.Bar)] hits=$($vE.Hits) town=$okTown title=[$((Get-GsTitle).Raw)]"
+"RETURN town=$okTown topHits=$($vE.TopHits) botHits=$($vE.BotHits) title=[$($tE.Raw)]"
 if (-not $okTown) {
-    $whyE = if ($vE.State -ne 'TOWN_PAGE') { "探针 state=$($vE.State)" }
-            elseif ($vE.Err -ne '') { "工具栏 OCR 失败：$($vE.Err)" }
-            else { "工具栏 OCR 未命中/读空（hits=$($vE.Hits) bar=[$($vE.Bar)]），无法确认已回主城" }
+    $whyE = if ($vE.Err -ne '') { "主城身份区 OCR 失败：$($vE.Err)" }
+            else { "顶部命中 $($vE.TopHits)/4、底部命中 $($vE.BotHits)/4，均未达 2（title=[$($tE.Raw)]），无法确认已回主城" }
     Stop-GsFail 'E 回城' "返回 3 次后仍未确认主城（$whyE）"
 }
 

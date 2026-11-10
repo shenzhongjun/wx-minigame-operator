@@ -13,12 +13,14 @@ function New-WxProbeResult {
         [string]$State = "UNKNOWN", [string]$Page = "", [string]$Note = "",
         [int]$Gold = 0, [int]$Stam = 0, [int]$Settle = 0, [int]$Side = 0,
         [double]$DistOn = 0, [double]$DistOff = 0, [double]$DistGear = -1,
-        [int]$Power = 0, [int]$Welfare = 0, [int]$Shop = 0, [int]$TownVotes = 0
+        [int]$TownTop = -1, [int]$TownBot = -1
     )
     [pscustomobject]@{
         ExitCode = $ExitCode; Err = $Err; Client = $Client; State = $State; Page = $Page; Note = $Note
         Gold = $Gold; Stam = $Stam; Settle = $Settle; Side = $Side; DistOn = $DistOn; DistOff = $DistOff; DistGear = $DistGear
-        Power = $Power; Welfare = $Welfare; Shop = $Shop; TownVotes = $TownVotes
+        # 2026-11-10：旧的 Power/Welfare/Shop/TownVotes（像素投票）已废弃删除，改为主城身份区 OCR 命中数
+        #   TownTop=顶部四按钮命中数（-1=未评估）  TownBot=底部四按钮命中数（-1=未评估，顶部已满票时短路）
+        TownTop = $TownTop; TownBot = $TownBot
     }
 }
 
@@ -69,10 +71,74 @@ function Get-WxPxCountX2([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$pred) {
     return $n
 }
 
+# ================= 主城身份判定（2026-11-10 用户定版 · 唯一实现）=================
+# 判据：顶部四按钮命中 ≥2  **或**  底部四按钮命中 ≥2。两路都是**肯定式**：
+#   「看到了主城独有的东西」才算主城；OCR 读空/读错一律记 0 命中 → 判「不是主城」。
+#   （反例教训：曾用「标题不含公会」当主城判据，OCR 读空也成立，导致公会页被误判成主城。）
+#
+# 框都放大留了余量（用户 2026-11-10 要求）：
+#   顶部 (660,100)-(1040,175)：右沿到 1040 容「交易行」整串（实测该按钮比另三个低约 12px，
+#     所以 y 下沿放到 175）；左沿 660 从「福利」留白起手；上沿 100 避开小地图与头像。
+#   底部 (735,628)-(1137,702)：盖住「角色/强化/冒险/背包」四个标签，x 左沿 735 留白、
+#     右沿到客户区右缘 1137；y 上沿 628 给行检测留白、下沿 702 不切画布底。
+#   F=16（与 pagetitle 同档）：F=14 在缩放 1.1 下会把「交易行」读丢。
+#
+# 实测分离度（离线 15 类样本，2026-11-10）：
+#   主城 3 张：顶部 4/4、底部 4/4；公会页 2 张、签到面板、挂机弹窗、塔页、图鉴页、副本页、
+#   深渊选图、关卡页、结算、战斗 —— 两路**全部 0 命中**。
+#   唯一例外：选角页两路都满票（与主城同景、底部工具栏本来就在），已知局限，与旧探针一致。
+#
+# 为什么废弃旧判据（townVotes = 战力条暗红 + 福利暗金 + 商城金 ≥2）：
+#   公会页顶栏的货币金标命中「福利/商城」、红色公会旗帜命中「战力条」→ 五尺寸全部误报 TOWN_PAGE。
+$script:WxTownTopBox = @(660, 100, 1040, 175)
+$script:WxTownTopKws = @('福利', '活动', '商城', '交易行')
+$script:WxTownBotBox = @(735, 628, 1137, 702)
+$script:WxTownBotKws = @('角色', '强化', '冒险', '背包')
+$script:WxTownMinHits = 2
+
+# 关键字命中数（逐词各算一票，用 Test-WxKwHit 的字符级容错）
+function Get-WxKwHits([string]$text, [string[]]$kws) {
+    $n = 0
+    foreach ($k in $kws) { if (Test-WxKwHit $text $k) { $n++ } }
+    return $n
+}
+
+# IN : 游戏窗口在前台（或 -Img 传完整客户区截图）
+# OUT: IsTown / Top(raw+hits) / Bot(raw+hits) / Err
+#      顶部已满票时短路，不再跑底部 OCR（TownBot 记 -1），实机主城因此只付一次 OCR。
+function Test-WxTownPage {
+    param([int]$Pid2 = 0, [string]$Img = "")
+
+    $oTop = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $script:WxTownTopBox[0] -Y0 $script:WxTownTopBox[1] `
+        -X1 $script:WxTownTopBox[2] -Y1 $script:WxTownTopBox[3] -F 16
+    $topRaw = "$($oTop.Raw)"
+    $topHits = Get-WxKwHits $topRaw $script:WxTownTopKws
+    $err = "$($oTop.Err)"
+
+    if ($topHits -ge $script:WxTownMinHits) {
+        return @{ IsTown = $true; Top = $topRaw; TopHits = $topHits; Bot = '(skipped)'; BotHits = -1; Err = $err }
+    }
+
+    $oBot = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $script:WxTownBotBox[0] -Y0 $script:WxTownBotBox[1] `
+        -X1 $script:WxTownBotBox[2] -Y1 $script:WxTownBotBox[3] -F 16
+    $botRaw = "$($oBot.Raw)"
+    $botHits = Get-WxKwHits $botRaw $script:WxTownBotKws
+    if ("$($oBot.Err)" -ne '') { $err = "$($oBot.Err)" }
+
+    return @{
+        IsTown  = ($botHits -ge $script:WxTownMinHits)
+        Top     = $topRaw; TopHits = $topHits
+        Bot     = $botRaw; BotHits = $botHits
+        Err     = $err
+    }
+}
+
 # ================= 状态探针 =================
 # IN : 游戏窗口在前台（或 -Img 传入完整客户区截图），画面状态未知
 # OUT: State 为 GOLD_DIALOG / SETTLE_PAGE / TOWER_PAGE / AUTO_ON / AUTO_OFF / STAMINA_POP /
 #      TOWN_PAGE / OCCLUDED / UNKNOWN 之一，且各区域像素计数一并返回
+# ⚠️ 2026-11-10 起 TOWN_PAGE 由 Test-WxTownPage（OCR 身份区）判，旧的
+#    「战力条+福利暗金+商城金」像素投票已删除——它在公会页五尺寸全部误报 TOWN_PAGE。
 function Invoke-WxProbe {
     param([int]$Pid2 = 0, [switch]$Debug, [string]$Img = "", [switch]$Quick)
 
@@ -116,9 +182,6 @@ function Invoke-WxProbe {
     $SX0 = 420; $SY0 = 380; $SX1 = 760; $SY1 = 540      # 体力弹窗绿色文字区
     $BX = 900; $BY0 = 225; $BH = 220                     # 结算暗红按钮扫描带
     $NX0 = 30; $NY0 = 130; $NX1 = 160; $NY1 = 520       # 左侧分类栏白字区
-    $TPX0 = 230; $TPY0 = 132; $TPX1 = 370; $TPY1 = 172  # town 战力条暗红
-    $TWX0 = 658; $TWY0 = 60; $TWX1 = 735; $TWY1 = 155   # town 福利暗金
-    $TSX0 = 848; $TSY0 = 80; $TSX1 = 895; $TSY1 = 115   # town 商城金
 
     Init-PxBuf $bmp
 
@@ -146,10 +209,6 @@ function Invoke-WxProbe {
     }
 
     $nSide = Get-WxPxCount $NX0 $NY0 $NX1 $NY1 3
-    $nPower = Get-WxPxCountX2 $TPX0 $TPY0 $TPX1 $TPY1 4
-    $nTownW = Get-WxPxCountX2 $TWX0 $TWY0 $TWX1 $TWY1 5
-    $nShop = Get-WxPxCountX2 $TSX0 $TSY0 $TSX1 $TSY1 5
-    $townVotes = ($nPower -ge 150) + ($nTownW -ge 50) + ($nShop -ge 30)
 
     # ═══ 左上角按钮模板匹配（AUTO_ON / AUTO_OFF 判定的唯一来源）═══
     # $战斗按钮可见 ≈「当前是不是战斗类画面」：齿轮+自动战斗只出现在战斗/副本界面，
@@ -224,13 +283,20 @@ function Invoke-WxProbe {
     #   两态模板本来就是同一个按钮（只差中间文字），容差一放宽就更像了，所以「差多少」不是有效信号，
     #   「谁更像」才是。风险已关：只有齿轮 dGear ≤ 0.50 才会算按钮，主城/选角页/弹窗全部走短路（dOn=dOff=1.0）。
     $state = "UNKNOWN"
+    $townTop = -1; $townBot = -1
     if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
     elseif ($nSettle -ge 10 -and $战斗按钮可见) { $state = "SETTLE_PAGE" }
     elseif ($nSettle -ge 10 -and $nGold -lt 100) { $state = "TOWER_PAGE" }
     elseif ($战斗按钮可见 -and $dOn -le $thrB -and $dOn -le $dOff) { $state = "AUTO_ON" }
     elseif ($战斗按钮可见 -and $dOff -le $thrB -and $dOff -lt $dOn) { $state = "AUTO_OFF" }
     elseif ($nStam -ge 60) { $state = "STAMINA_POP" }
-    elseif ($townVotes -ge 2) { $state = "TOWN_PAGE" }
+    # 主城判定放最后（2026-11-10 改为 OCR 身份区，旧的像素投票已删除）：
+    # 只有前六个状态全不中才付 OCR 代价，且主城满票时短路掉底部那一次。
+    if ($state -eq "UNKNOWN") {
+        $vTown = Test-WxTownPage -Pid2 $Pid2 -Img $Img
+        $townTop = $vTown.TopHits; $townBot = $vTown.BotHits
+        if ($vTown.IsTown) { $state = "TOWN_PAGE" }
+    }
 
     $page = switch -regex ($state) {
         "SETTLE_PAGE|AUTO_ON|AUTO_OFF" { if ($nSettle -ge 10) { "SETTLE" } else { "BATTLE" } }
@@ -245,7 +311,7 @@ function Invoke-WxProbe {
 
     return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $state -Page $page `
             -Gold $nGold -Stam $nStam -Settle $nSettle -Side $nSide -DistOn $dOn -DistOff $dOff -DistGear $dGear `
-            -Power $nPower -Welfare $nTownW -Shop $nShop -TownVotes $townVotes)
+            -TownTop $townTop -TownBot $townBot)
 }
 
 # ================= 弹窗分类器 =================
@@ -480,18 +546,22 @@ $script:WxOcrTasks = @{
     town = @{ x0 = 140; y0 = 150; x1 = 270; y1 = 205; kind = 'kw'; kw = '选角'; minhit = 2; retry = 2 }
     server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
     # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。
-    # 双框回退（boxes）：不同缩放比下 OCR 需要的留白量不同，单框覆盖不全——1000/1138/1154/1400 主框就够，
-    #   1252（S=1.10）主框读空、必须用备用框；顺序=主框先读，读空才读备用框，非空即止。
+    # 三框 × 三倍数 **合并**（join）：OCR 对「框尺寸 × 放大倍数」极敏感，而且会给出"错的非空结果"——
+    #   同一张公会页在 S=1.0 下 F=8 读成「厶厶」、F=6/F=12/F=16 才读成「公会」；副本页反过来
+    #   F=3~6 全空、F≥8 才读得出。所以不做"读到就收工"，而是三路都跑、非空结果拼成 raw，
+    #   调用方用「含不含关键字」判（含「公会」=公会页），任一路读对就算命中。
+    # 三个倍数都是实测定版（S=窗口宽/1138）：
+    #   F=6  1000/1138/1260/1400 四个尺寸全中（唯一全通的一档，故放第一）
+    #   F=8  1000/1260/1400 中，1138 读成「厶厶」；F=12 1138/1400 中、1000 读成「厶」
     # 三条边界都是实测踩出来的，别收紧：
     #   · y0 必须 <55：标题上沿紧贴画布顶（55），从 55 起手会把字头裁掉 → OCR 整块读空；
     #     52 会带进 3px 微信标题栏白边，实测无害（等于给行检测留了白边）。
     #   · 区域必须留白：收窄到 (62,62)-(340,118) 时公会页读空、副本页读成「副，」。
-    #   · F=16：14 在实机 1.014 缩放下读成「冫厶」，16 稳定读成「公会飠」。
     # 只回文本不做 HIT 判定，调用方拿 Raw 自行比对（例：含「公会」=公会页）。
     # ⚠ 模态弹窗压屏时整页压暗，此区读空属预期，不能据此判「不是页面」。
     pagetitle = @{
-        x0 = 45; y0 = 52; x1 = 400; y1 = 150; kind = 'raw'; f = 16
-        boxes = @(@(45, 52, 400, 150), @(40, 45, 420, 160))
+        x0 = 45; y0 = 52; x1 = 400; y1 = 150; kind = 'raw'; f = 6; join = $true
+        boxes = @(@(45, 52, 400, 150, 6), @(45, 52, 400, 150, 8), @(45, 52, 400, 150, 12))
     }
 }
 
@@ -644,28 +714,44 @@ function Invoke-WxOcr {
     }
 
     # 多框回退（2026-11-10，pagetitle 用）：任务配了 boxes 就按顺序逐框试，读到非空文本即停。
-    # 为什么要回退：不同缩放比下 OCR 需要的留白不同，单框在 1252 这类尺寸会整块读空；
-    #   主框正常就能命中，只有读空才多跑一次备用框，性能影响只在异常路径。
+    # 每个框可带自己的放大倍数（第 5 个元素），不带则用任务的 f。
+    # 为什么要回退：OCR 对不同（框尺寸 × 放大倍数）组合敏感——同一张公会页，
+    #   宽框 F=16 读空、F=8 读成「公会」；副本页反过来只有 F≥8 能读。主框命中就不跑备用框。
     $boxList = @()
     if ($null -ne $t -and $t.Contains('boxes')) {
-        foreach ($bx in $t.boxes) { $boxList += , @([int]$bx[0], [int]$bx[1], [int]$bx[2], [int]$bx[3]) }
+        foreach ($bx in $t.boxes) {
+            $bf = if ($bx.Count -ge 5) { [int]$bx[4] } else { $F }
+            $boxList += , @([int]$bx[0], [int]$bx[1], [int]$bx[2], [int]$bx[3], $bf)
+        }
     } else {
-        $boxList += , @($X0, $Y0, $X1, $Y1)
+        $boxList += , @($X0, $Y0, $X1, $Y1, $F)
     }
 
     $last = $null
+    $joined = @()
     foreach ($bx in $boxList) {
-        $X0 = $bx[0]; $Y0 = $bx[1]; $X1 = $bx[2]; $Y1 = $bx[3]
+        $X0 = $bx[0]; $Y0 = $bx[1]; $X1 = $bx[2]; $Y1 = $bx[3]; $boxF = $bx[4]
         for ($a = 1; $a -le $attempts; $a++) {
-            $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $F -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug
+            $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $boxF -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug
             if ($current.Err) { return $current }
             $last = $current
             if ($current.Hit) { return $current }
             if ($Task -eq "" -or $current.Kind -eq 'unavailable') { return $current }
             if ($a -lt $attempts) { Start-Sleep -Milliseconds 800 }
         }
-        # 只回文本的任务（如 pagetitle）：读到字就收工，不跑备用框
+        # 合并模式（join，pagetitle 用）：**不能见到非空就收工**——同一张公会页 F=8 会读成
+        # 「厶厶」，这是"错的非空"，会把后面能读对的框挡掉。所以每框都跑，非空结果拼起来给调用方，
+        # 调用方用「含不含关键字」判定，任一路读对就命中。
+        if ($null -ne $t -and $t.Contains('join')) {
+            if ("$($last.Raw)" -ne "" -and "$($last.Raw)" -ne "UNAVAILABLE") { $joined += "$($last.Raw)" }
+            continue
+        }
+        # 普通模式（只回文本的任务，如 pagetitle 旧口径）：读到字就收工，不跑备用框
         if ($boxList.Count -gt 1 -and "$($last.Raw)" -ne "" -and "$($last.Raw)" -ne "UNAVAILABLE") { return $last }
+    }
+    if ($null -ne $t -and $t.Contains('join') -and $joined.Count -gt 0) {
+        $last.Raw = ($joined -join '|')
+        return $last
     }
     return $last
 }

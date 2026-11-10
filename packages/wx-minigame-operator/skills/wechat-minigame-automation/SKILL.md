@@ -81,11 +81,11 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxpreflight.ps1` | **开局协议预检：校验档案齐全+打印要点摘要** | 无参数 |
 | `wxgrind.ps1` | **固化刷本循环（主力，实战 39 轮零异常）**：探针验证+轮盘保活+GOLD 连续3次确认；`-AutoRetry` 自动扫描「再来一次」位置免传参 | `-Rounds -AutoRetry -SettleWaitSec` |
 | `wxclick.ps1` | 点击连招：`-Steps "x:y:延迟;w:ms;auto"`；auto/autonow=委托 wxautoensure（OCR，v1.1.12 旧模板 gated 循环退役）；主体已并入 `_wxcore.Invoke-WxClick`，本脚本为薄壳 | `-Pid2` |
-| `wxprobe.ps1` | 状态探针（战斗/结算/主城三探针/遮挡粗信号；2026-10-31 主城 TOWN_PAGE 三探针恢复；**礼包弹窗已迁出，弹窗一律看 wxpopup**，登录页仍 OCR `server`） | `-Pid2 -Debug` |
+| `wxprobe.ps1` | 状态探针（战斗/结算/主城/遮挡粗信号；**主城自 2026-11-10 改由 `Test-WxTownPage` 判**：顶部四按钮 ≥2 或 底部四按钮 ≥2，旧的 town 三探针像素投票已删除；礼包弹窗已迁出，弹窗一律看 wxpopup，登录页仍 OCR `server`） | `-Pid2 -Debug` |
 | `wxrelogin.ps1` | **组合重登链（登录链唯一入口，`wxlogin` 已于 2026-10-31 退役并入本脚本）**：礼包弹窗先清场 → GOLD_DIALOG 经 wxpopup 分类（POPUP_IDLE 挂机自动点确定，其余顶号/涉钱/未知红线停机）→ server OCR 轮询登录页 → 进游戏 → 委托 wxcharsel 选角 → 三探针确认主城；已站主城直接返回 `ALREADY_TOWN`（不白等）。登录/选角阶段不弹礼包 | `-Char N -TownTimeoutSec -AssumeGold -Perf` |
 | `wxcharsel.ps1` | **选角专职（2026-10-27 新增，卡表单源）**：起始态自适应进选角页（主城点「选角」带3次重试）→ scr1w/scr2w 判屏 → 按需切屏复核 → 幂等双击目标卡；`-StartGame` 进游戏+town 终态确认，默认停选角页。卡表坐标见 coords.md「角色卡」行（脚本内单源）；**7/8 锁槽红线禁点** | `-Char 1..6 -StartGame` |
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**） | `-Pid2` |
-| `wxguildsign.ps1` | **公会签到链（2026-11-10 新增，四尺寸实机验收）**：公会→公会签到→档位→面板 X→返回。判据=起点 TOWN_PAGE + `pagetitle` 读到「公会」+ 末态 TOWN_PAGE 且标题不再是公会（探针会把公会页误报成主城）；面板不做断言；档位灰化作软断言（SIGNED/UNKNOWN，不中断）。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign -Img` |
+| `wxguildsign.ps1` | **公会签到链（2026-11-10，1000/1138/1252/1400 四尺寸实机验收）**：公会→公会签到→档位→面板 X→返回。判据=起点 `Test-WxTownPage`（主城身份区 OCR）+ `pagetitle` 读到「公会」+ 末态 `Test-WxTownPage`（循环内与循环后**同一个判据**，修 bug #40）；面板不做断言；档位灰化作软断言（SIGNED/UNKNOWN，不中断）。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign -Img` |
 | `wxpoke.ps1` | 轮盘保活戳（按下→拖→回→松；轮盘中心 210,558）。**⚠️ 2026-11-01 起废止，各链路不再调用**：poke 无法重置挂机计时（10-26 实锤，戳了照样弹），战斗中点它没反应，非战斗场景也无必要。仅保留作人工工具；防掉线请靠挂机弹窗自动处置 | `-Pid2 -CX/-CY/-DX/-DY` |
 | `wxautostate.ps1` | 按钮状态判定器（模板匹配核心，-Img 离线；UNKNOWN 且该区有文字时自动调 wxocr autobtn 任务 OCR 兜底，`-NoOcr` 关闭） | `-Pid2 -Img -NoOcr` |
 | `_wxcommon.ps1` | **公共库（单一真相源）**：设计坐标常量（1138×708/按钮区/点击点）、标题优先窗口查找（pid 0=自动发现）、等比换算（`Get-ClientGeometry`/`ConvertTo-ScreenPoint`，**不做任何尺寸断言、任意窗口尺寸都算**）、截图归一化（`Get-DesignBitmap`/`Get-DesignRegion`）、模板加载/掩码/容差匹配（`Get-WxTolDist`，允许 2px 邻域）；交互脚本全部 dot-source，禁再复制样板 | — |
@@ -101,7 +101,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxnav-tower.ps1` | **塔练习导航链**：主城→副本→塔→练习模式→出战，三段断言（A 副本tab金≥150 / B 塔页红≥100 / **C 练习说明框白字块≥400**，断言区域见 coords.md「毁灭之塔」节）失败即截图停机 | `-Pid2 -SkipStart` |
 | `wxshot/wxcrop/wxbtnsig/wxrgbcol/wxwhere/wxrestore/wxscroll/wxenumwin` | 截图（锚定模式已归一化到设计尺寸）/裁剪放大/签名计数/RGB采样/窗口位置/恢复前台/滚轮滚动/枚举窗口 | 见脚本头 |
 
-探针状态动作：`GOLD_DIALOG`→按专家红线处理（先 `wxpopup` 分类再决定）；`STAMINA_POP`→**先看输出里的 `reason=`**：`TOOLTIP` 是点到资源数字弹出的说明页（脚本自己点空白关掉继续刷，不用管）／`TICKET` 门票不足该换图／`STAMINA` 真体力不足收工／`UNKNOWN` 读不出（保守停，人看一眼）；`SETTLE_PAGE`→点「再来一次」；`AUTO_ON` 勿点；`AUTO_OFF`→auto 点；`TOWN_PAGE`→主城，正常流程；`UNKNOWN`→人工截图（登录页/选角页 UNKNOWN 属预期——页面身份以 OCR 为准；主城自 2026-10-31 起由三探针判 TOWN_PAGE，不再依赖 OCR）。
+探针状态动作：`GOLD_DIALOG`→按专家红线处理（先 `wxpopup` 分类再决定）；`STAMINA_POP`→**先看输出里的 `reason=`**：`TOOLTIP` 是点到资源数字弹出的说明页（脚本自己点空白关掉继续刷，不用管）／`TICKET` 门票不足该换图／`STAMINA` 真体力不足收工／`UNKNOWN` 读不出（保守停，人看一眼）；`SETTLE_PAGE`→点「再来一次」；`AUTO_ON` 勿点；`AUTO_OFF`→auto 点；`TOWN_PAGE`→主城，正常流程；`UNKNOWN`→人工截图（登录页/选角页 UNKNOWN 属预期——页面身份以 OCR 为准；**主城自 2026-11-10 起由主城身份区双路 OCR 判**：顶部 福利/活动/商城/交易行 或 底部 角色/强化/冒险/背包 各 ≥2，公会页也报 UNKNOWN 属正确）。
 
 **弹窗一律归 `wxpopup` 判**（2026-10-31 用户定版：probe 是状态探针，不再出弹窗态）：`POPUP_PACK`→点关闭红叉关礼包弹窗（🚨涉钱红线：绝不点 ¥30 金钮，红叉 (160,192) 见 coords.md）关后重探；`POPUP_IDLE`→点确定；`POPUP_EXTEND`→只点取消；`POPUP_REVIVE`→点确定；`POPUP_RELOGIN`/`POPUP_UNKNOWN`→红线停机请示用户。
 

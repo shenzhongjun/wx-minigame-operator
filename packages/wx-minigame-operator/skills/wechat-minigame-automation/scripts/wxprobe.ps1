@@ -23,6 +23,6 @@ if ($Quick) {
 
 "PAGE=$($r.Page)"
 if ($Debug) {
-    "debug: gold=$($r.Gold) stamina=$($r.Stam) settle=$($r.Settle) side=$($r.Side) dist_on=$($r.DistOn) dist_off=$($r.DistOff) power=$($r.Power) welfare=$($r.Welfare) shop=$($r.Shop) townvotes=$($r.TownVotes)"
+    "debug: gold=$($r.Gold) stamina=$($r.Stam) settle=$($r.Settle) side=$($r.Side) dist_on=$($r.DistOn) dist_off=$($r.DistOff) town_top=$($r.TownTop) town_bot=$($r.TownBot)"
 }
 exit 0
