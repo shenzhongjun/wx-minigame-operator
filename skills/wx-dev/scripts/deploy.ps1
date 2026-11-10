@@ -10,12 +10,12 @@
 #   客户端只在主动 updatePlugins 时比版本，日常不会因为版本变化重装，发布脚本负责把副本内容换新。
 # 红线：运行时数据（任务清单、截图、日志）一律写包外，每次发布会被 /MIR 清掉。
 #
-# 用法：
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Package wx-minigame-operator -Apply   # 名字对专家包和技能都生效
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply -Force
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply -Refresh   # 内容已一致，只补 .deployed.json 溯源
+# 用法（从项目根目录执行）：
+#   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1 -Apply
+#   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1 -Package wx-minigame-operator -Apply   # 名字对专家包和技能都生效
+#   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1 -Apply -Force
+#   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1 -Apply -Refresh   # 内容已一致，只补 .deployed.json 溯源
 #
 # 退出码：0=一致/发布成功；1=有差异（仅对比模式）；2=被安全检查拦住；3=运行副本同步失败。
 
@@ -31,7 +31,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
+if (-not $Root) { $Root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..')) }
 if (-not $Target) { $Target = Join-Path $env:USERPROFILE '.workbuddy\plugins\marketplaces\my-experts\plugins' }
 if (-not $SkillTarget) { $SkillTarget = Join-Path $env:USERPROFILE '.workbuddy\skills' }
 $pkgRoot = Join-Path $Root 'packages'

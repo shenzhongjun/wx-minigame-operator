@@ -3,9 +3,11 @@
 # 主体已迁入 _wxcore.ps1 的 Invoke-WxOcr / Invoke-WxOcrOnce（任务表、区域、判定规则零改动）。
 # 本文件只做参数解析、文本格式化、退出码。
 # ⚠️ 关键收益：引擎实例在进程内缓存，只有第一次建（约 2s），链路内后续每次 <1s（原来每次约 3s）。
-# 两种用法：
+# 三种用法：
 #   1) -Task <name>  任务预设（区域+关键字内置）→ OCR=<task>=HIT|MISS raw=[文本]
 #   2) 不带 -Task   自由扫描 -X0/-Y0/-X1/-Y1 → OCR_RAW=[文本]
+#   3) -Task pagetitle（2026-11-10）→ OCR=pagetitle raw=[页面名称]：读「返回键右侧的名称带」，只回文本不判 HIT，
+#      调用方拿 raw 自行比对（例：含「公会」=公会页）。区域与样本见 coords.md「页面名称区」。
 # 任务表与匹配规则（N 字命中/2字零容差/kw2 合并池）见 _wxcore.ps1 $script:WxOcrTasks 与 Invoke-WxOcrOnce。
 . (Join-Path $PSScriptRoot '_wxcommon.ps1')
 . (Join-Path $PSScriptRoot '_wxcore.ps1')
@@ -18,7 +20,7 @@ switch ($o.Kind) {
     'unavailable' { "OCR=UNAVAILABLE" }
     'auto'        { "OCR=autobtn=$($o.Class) raw=[$($o.Raw)]" }
     'kw'          { "OCR=$Task=$(if ($o.Hit) { 'HIT' } else { 'MISS' }) raw=[$($o.Raw)]" }
-    default       { if ($o.Raw -eq "") { "OCR_RAW=EMPTY" } else { "OCR_RAW=[$($o.Raw)]" } }
+    default       { if ($Task -ne "") { "OCR=$Task raw=[$($o.Raw)]" } elseif ($o.Raw -eq "") { "OCR_RAW=EMPTY" } else { "OCR_RAW=[$($o.Raw)]" } }
 }
 if ($Debug -and $o.DebugLine) { $o.DebugLine }
 exit 0

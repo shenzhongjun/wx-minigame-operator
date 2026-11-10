@@ -21,8 +21,8 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.1.37**（tag `v1.1.37`，2026-11-10）：新增公会签到链 `wxguildsign.ps1`（公会页/签到面板坐标与 OCR 判据入库，五尺寸实机验收）；判据体系沿用 v1.1.33/34（2px 容差、齿轮 AND 按钮双门）。逐版事实见 `开发文档/历史/版本详录.md` |
-| 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `tools/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
+| 当前版本   | 主包版本号仍为 **1.1.37**；货架和运行副本是 commit `2403961` 的旧公会链。工作区含页面名称区与新公会链改动，尚未 commit、改版本号或发布；本地 tag `v1.1.37` 已删除。逐版事实见 `开发文档/历史/版本详录.md` |
+| 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |

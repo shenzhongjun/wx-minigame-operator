@@ -5,12 +5,12 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 # 开发执行速查
 
-> v0.3（2026-11-08）：规则唯一真相在 `references/` 与包内档案；项目根 `README.md` 只做导航。详细发版步骤、验证策略、写码坑分别看 `references/`。
+> v0.4（2026-11-10）：规则唯一真相在 `references/` 与包内档案；项目根 `README.md` 只做导航。详细发版步骤、验证策略、写码坑分别看 `references/`。
 
 ## 0. 开局自检
 
 1. 项目根存在：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`。
-2. 三个入口存在：`开发文档/待办/待办清单.md`、`packages/wx-minigame-operator/`、`tools/deploy.ps1`。
+2. 三个入口存在：`开发文档/待办/待办清单.md`、`packages/wx-minigame-operator/`、`skills/wx-dev/scripts/deploy.ps1`。
 3. 疑似操作员正在跑任务 → 发版前停下问用户；改码不受影响。
 4. 要写或动任何 .md 文档 → 先加载 `doc-governance`，按它的「省钱五条」走：一个事实一个家、只有入口能放链接、一篇一个答案、迁移即删除、删前确认 git 已提交。
 
@@ -18,16 +18,17 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 ### ① 领任务
 
-从 `开发文档/待办/待办清单.md` 领条目，先向用户复述“做什么、怎么验收”。查背景只读相关节：`开发文档/开发文档-wx-minigame-operator.md`（主档）相关段落、`测试图片集/回归清单.md`、必要时 `开发文档/接口规范/`。
+1. 从用户口述或 `开发文档/待办/待办清单.md` 领任务，先向用户复述“做什么、怎么验收”。背景只读相关部分：主档相关段落、`测试图片集/回归清单.md`，必要时再读 `开发文档/接口规范/`。
+2. 会改变包内行为的功能开发，先加载 `packages/wx-minigame-operator/` 的操作员专家包，按任务读取相关操作规则，再定改法。只改开发文档、开发技能等不影响包内行为的任务，不必加载。
 
 ### ② 改码
 
-- 只改 `packages/<包名>/` 和 `skills/<技能名>/` 源码；部署目录只写不改。
+- 只改 `packages/<包名>/` 和 `skills/<技能名>/` 源码；部署目录只由发布脚本写入，不手工修改。
 - 公共库改动按影响面回归；`_wxcore` 函数改动同步核对薄壳。
 - 写码坑看 `references/coding-pitfalls.md`；固化规范看 `references/coding-rules.md`。
-- 开发过程中截的图标定用图，一律放 `测试图片集/标定图片/`（命名 `场景-内容-日期.png`），不许丢进 `运行截图/`；某张升级成发版基准时再移到 `回归图片/` 并登记回归清单。
-- `.ps1` 落盘只验**改动的那个文件**：`scripts/devbom.ps1 -Path <文件>`。**全仓扫描只在发版前做一次**——改几十行就把 86 份全扫一遍是白烧 token，2026-11-08 用户点名纠正过。
-- **新引入的英文函数名、新输出的英文值**（如函数 `Invoke-WxStaminaKind`、输出 `reason=TICKET`），同一轮就写进 `开发文档/对照表-英文状态与术语中文说明-2026-11-01.md`；不然下次有人在日志里看到这串英文，没人认得出是什么。
+- 过程截图放 `测试图片集/运行截图/`，标定用图放 `测试图片集/标定图片/`，都按 `场景-内容-日期.png` 命名。场景标定完成后，提醒用户是否升级为发版基准；用户批准后再移到 `回归图片/` 并登记回归清单。
+- `.ps1` 落盘只验**改动的那个文件**：`scripts/devbom.ps1 -Path <文件>`。**全仓扫描只在发版前做一次**。
+- **新引入的英文函数名、新输出的英文值**（如函数 `Invoke-WxStaminaKind`、输出 `reason=TICKET`），同一轮写进 `开发文档/对照表-英文状态与术语中文说明-2026-11-01.md`，避免后续看不懂日志。
 - 涉钱/账号安全逻辑，先问用户再动。
 
 ### ③ 三道闸
@@ -42,7 +43,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 ### ④ 发版收尾
 
-详单看 `references/release.md`。核心顺序：操作员空闲 → 版本/commit/tag（仅主包）→ `tools/deploy.ps1 -Apply` → 复查 `[PASS]` → 更新待办和版本详录。
+详单看 `references/release.md`。获批发版后的顺序：确认操作员空闲 → 改版本号、commit、tag（仅主包）→ `skills/wx-dev/scripts/deploy.ps1 -Apply` → 复查 `[PASS]` → 更新待办和版本详录。
 
 - 待办状态改「已办/待实测」；实机未验的明确标「待实测」。
 - 开发计划若读自「未落地」方案，完成后按 `doc-governance` 命名规则改名「已落地」，同步引用，`doccheck` 0 违规后才算收尾。
@@ -58,9 +59,13 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 3. 发布前确认操作员空闲；发布后 `[WARN]/[BLOCK]` 不许派任务。
 4. 不手改 `installed_plugins.json`。
 5. 结果与已知事实矛盾 → 停手报用户，禁止叠机制自救。
+6. **发版必须经用户明确批准**：开发员可以 commit；改 `plugin.json` 版本号、`git tag`、`git push`、`deploy.ps1 -Apply` 都属于发版动作，必须先报计划再执行。未获批准就只改源码与文档，完成检查后停在「待发版」，列清待发内容。
 
 ## 4. 脚本
 
+以下路径均相对项目根；命令也从项目根执行。
+
 | 脚本 | 用途 |
 |---|---|
-| `scripts/devbom.ps1` | `.ps1` BOM + Parser 双校验；支持单件、目录、全仓和 `-FixBom` |
+| `skills/wx-dev/scripts/devbom.ps1` | `.ps1` BOM + Parser 双校验；支持单件、目录、全仓和 `-FixBom` |
+| `skills/wx-dev/scripts/deploy.ps1` | 对比或发布专家包、AI 技能；默认只对比，加 `-Apply` 才发布 |

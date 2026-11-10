@@ -17,8 +17,10 @@
 
 ## 3. 发布
 
+以下命令均从项目根目录执行。
+
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
+powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy.ps1 -Apply
 ```
 
 - 期望输出：货架与已安装副本两行 `[OK]` + 逐文件哈希自检通过。
@@ -28,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1 -Apply
 
 ## 4. 发布后复查
 
-- 再跑一遍 `tools\deploy.ps1`（不带参数），应显示 `[PASS] 全部一致`。
+- 再跑一遍 `skills\wx-dev\scripts\deploy.ps1`（不带参数），应显示 `[PASS] 全部一致`。
 - 出现 `[WARN]`/`[BLOCK]` → 重跑 `-Apply`；还不行就停下报用户，不要派任务。
 - 提醒用户：**当前会话已加载的组件不会变**，要新会话（重启客户端最稳）才读到新版。
 

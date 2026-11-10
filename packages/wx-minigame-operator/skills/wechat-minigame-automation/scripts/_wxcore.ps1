@@ -479,6 +479,20 @@ $script:WxOcrTasks = @{
     scr2w = @{ x0 = 36; y0 = 234; x1 = 215; y1 = 290; kind = 'kw'; kw = '豁达自在乐逍遥'; minhit = 3; kw2 = '重装机兵' }
     town = @{ x0 = 140; y0 = 150; x1 = 270; y1 = 205; kind = 'kw'; kw = '选角'; minhit = 2; retry = 2 }
     server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
+    # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。
+    # 双框回退（boxes）：不同缩放比下 OCR 需要的留白量不同，单框覆盖不全——1000/1138/1154/1400 主框就够，
+    #   1252（S=1.10）主框读空、必须用备用框；顺序=主框先读，读空才读备用框，非空即止。
+    # 三条边界都是实测踩出来的，别收紧：
+    #   · y0 必须 <55：标题上沿紧贴画布顶（55），从 55 起手会把字头裁掉 → OCR 整块读空；
+    #     52 会带进 3px 微信标题栏白边，实测无害（等于给行检测留了白边）。
+    #   · 区域必须留白：收窄到 (62,62)-(340,118) 时公会页读空、副本页读成「副，」。
+    #   · F=16：14 在实机 1.014 缩放下读成「冫厶」，16 稳定读成「公会飠」。
+    # 只回文本不做 HIT 判定，调用方拿 Raw 自行比对（例：含「公会」=公会页）。
+    # ⚠ 模态弹窗压屏时整页压暗，此区读空属预期，不能据此判「不是页面」。
+    pagetitle = @{
+        x0 = 45; y0 = 52; x1 = 400; y1 = 150; kind = 'raw'; f = 16
+        boxes = @(@(45, 52, 400, 150), @(40, 45, 420, 160))
+    }
 }
 
 function New-WxOcrResult {
@@ -629,14 +643,29 @@ function Invoke-WxOcr {
         $attempts = $retryN + 1
     }
 
+    # 多框回退（2026-11-10，pagetitle 用）：任务配了 boxes 就按顺序逐框试，读到非空文本即停。
+    # 为什么要回退：不同缩放比下 OCR 需要的留白不同，单框在 1252 这类尺寸会整块读空；
+    #   主框正常就能命中，只有读空才多跑一次备用框，性能影响只在异常路径。
+    $boxList = @()
+    if ($null -ne $t -and $t.Contains('boxes')) {
+        foreach ($bx in $t.boxes) { $boxList += , @([int]$bx[0], [int]$bx[1], [int]$bx[2], [int]$bx[3]) }
+    } else {
+        $boxList += , @($X0, $Y0, $X1, $Y1)
+    }
+
     $last = $null
-    for ($a = 1; $a -le $attempts; $a++) {
-        $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $F -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug
-        if ($current.Err) { return $current }
-        $last = $current
-        if ($current.Hit) { return $current }
-        if ($Task -eq "" -or $current.Kind -eq 'unavailable') { return $current }
-        if ($a -lt $attempts) { Start-Sleep -Milliseconds 800 }
+    foreach ($bx in $boxList) {
+        $X0 = $bx[0]; $Y0 = $bx[1]; $X1 = $bx[2]; $Y1 = $bx[3]
+        for ($a = 1; $a -le $attempts; $a++) {
+            $current = Invoke-WxOcrOnce -Pid2 $Pid2 -Img $Img -Task $Task -X0 $X0 -Y0 $Y0 -X1 $X1 -Y1 $Y1 -F $F -NoInvert:$NoInvert -Kind $kind -TaskDef $t -Debug:$Debug
+            if ($current.Err) { return $current }
+            $last = $current
+            if ($current.Hit) { return $current }
+            if ($Task -eq "" -or $current.Kind -eq 'unavailable') { return $current }
+            if ($a -lt $attempts) { Start-Sleep -Milliseconds 800 }
+        }
+        # 只回文本的任务（如 pagetitle）：读到字就收工，不跑备用框
+        if ($boxList.Count -gt 1 -and "$($last.Raw)" -ne "" -and "$($last.Raw)" -ne "UNAVAILABLE") { return $last }
     }
     return $last
 }
