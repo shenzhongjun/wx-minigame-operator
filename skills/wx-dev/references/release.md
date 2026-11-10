@@ -49,6 +49,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy
 - `-Apply` 会同时写「货架」（marketplace）和「已安装副本」（cache 的 installPath，台账只读不改），发布即生效。
 - `-Apply` 镜像前有路径守卫：目标必须在插件缓存根下、不能是链接、不能与源码或货架重合；版本不齐只记 `[INFO]`。被 `[BLOCK]` 拦下别硬推，先报用户。
 
+## 4.1 推 GitHub（发版的一部分，别漏）
+
+```
+git push origin main --follow-tags
+```
+
+- **获批发版 = 包含推送**。用户说「发版」就是要能拉到 GitHub，不要停在「本地 commit + tag + deploy」就交差（2026-11-10 因本文件写着"不自行推"，连着几轮都只发本地，用户明确不满）。
+- `--follow-tags` 只推注解标签，正好带版本 tag；别用 `--tags` 把一堆历史标签重推一遍。
+- 推完核对三件事：`git status -sb` 里 `main...origin/main` 后面没有 ahead；`git ls-remote --tags origin` 能看到新版本号；远端提交号与本地一致。
+- 只有用户明确说「只发本地/不要外推」时才不推；其余一律默认推。
+
 ## 5. 发布后复查
 
 - 再跑一遍 `skills\wx-dev\scripts\deploy.ps1`（不带参数），应显示 `[PASS] 全部一致`。
@@ -64,4 +75,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\deploy
 
 - 版本号**没有安装语义**：客户端日常不因版本变化重装，只看目录里实际是什么文件。真实版本看 `plugin.json` 与 `.deployed.json`。
 - 已安装副本的**目录名可能落后于** `plugin.json`（如目录 `1.1.37` 里装的是 `1.2.0`）——判版本只读 `plugin.json`，别按目录名。
-- 远端推送（`git push` + tag）是否执行，听用户指令，不自行推。
+- 远端推送：**默认执行**（见 §4.1）。只有用户明确说「只发本地」才不推；别把「等指令」当默认——那是 2026-11-10 连续漏推的原因。

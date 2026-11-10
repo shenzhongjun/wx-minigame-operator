@@ -43,7 +43,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 ### ④ 发版收尾
 
-详单看 `references/release.md`。获批发版后的顺序：确认操作员空闲 → 改版本号、commit、tag（仅主包）→ `skills/wx-dev/scripts/deploy.ps1 -Apply` → 复查 `[PASS]` → 更新待办和版本详录。
+详单看 `references/release.md`。获批发版后的顺序：确认操作员空闲 → 改版本号、commit、tag（仅主包）→ `skills/wx-dev/scripts/deploy.ps1 -Apply` → **`git push origin main --follow-tags`（发版=同时推 GitHub，别停在本地）** → 复查 `[PASS]` → 更新待办和版本详录。
 
 - 待办状态改「已办/待实测」；实机未验的明确标「待实测」。
 - 开发计划若读自「未落地」方案，完成后按 `doc-governance` 命名规则改名「已落地」，同步引用，`doccheck` 0 违规后才算收尾。
