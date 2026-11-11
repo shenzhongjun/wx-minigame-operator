@@ -118,9 +118,13 @@ function Get-WxBandBest([int]$Pid2, [string]$Img, [int[]]$Box, [string[]]$Kws) {
     $best = @{ Raw = ''; Hits = 0; F = 0; Err = '' }
     foreach ($f in $script:WxTownFs) {
         $o = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $Box[0] -Y0 $Box[1] -X1 $Box[2] -Y1 $Box[3] -F $f
+        # 出错 ≠ 读空（2026-11-11 补）：前台守卫拒绝 / 区域非法 / 窗口过小都走 Err。
+        # 原来会把 Err 当 hits=0 继续试 F=12/16，白烧约 3 秒，最后把真错误降级成「不是主城」。
+        # 现在立刻返回带 Err 的结果，交由调用方判「判不了」，不许伪装成「不是」。
+        if ("$($o.Err)" -ne '') { return @{ Raw = ''; Hits = 0; F = $f; Err = "$($o.Err)" } }
         $raw = "$($o.Raw)"
         $hits = Get-WxKwHits $raw $Kws
-        if ($best.Raw -eq '' -or $hits -gt $best.Hits) { $best = @{ Raw = $raw; Hits = $hits; F = $f; Err = "$($o.Err)" } }
+        if ($best.Raw -eq '' -or $hits -gt $best.Hits) { $best = @{ Raw = $raw; Hits = $hits; F = $f; Err = '' } }
         if ($hits -ge $script:WxTownMinHits) { return $best }
     }
     return $best
@@ -306,6 +310,12 @@ function Invoke-WxProbe {
     if ($state -eq "UNKNOWN") {
         $vTown = Test-WxTownPage -Pid2 $Pid2 -Img $Img
         $townTop = $vTown.TopHits; $townBot = $vTown.BotHits
+        # OCR 判不了 ≠ 不是主城（2026-11-11 补）：前台守卫拒绝、区域非法、窗口过小时，
+        # 若仍返回 UNKNOWN，上层会把「判不了」当成「不是主城」，又变成一次假阴性（#40 同款病）。
+        # 这里直接抛 exit 7，让调用方停机报错，不许猜。
+        if ("$($vTown.Err)" -ne '') {
+            return (New-WxProbeResult -ExitCode 7 -Client $clientStr -Err "主城判据 OCR 失败：$($vTown.Err)" -TownTop $townTop -TownBot $townBot)
+        }
         if ($vTown.IsTown) { $state = "TOWN_PAGE" }
     }
 
@@ -351,6 +361,7 @@ function Invoke-WxPopup {
     } else {
         $h = Find-GameWindow -Pid2 $Pid2
         if ($h -eq [IntPtr]::Zero) { return (New-WxPopupResult -ExitCode 1 -Err "window not found (pid=$Pid2)") }
+        if (-not (Confirm-WxForeground $h 'popup')) { return (New-WxPopupResult -ExitCode 7 -Err "game not foreground（拉回重试后仍不在前台），弹窗分类拒绝（防抓遮挡物）") }
         $geo = Get-ClientGeometry $h
         if (-not (Test-WxMinClientW $geo.W)) { return (New-WxPopupResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，弹窗分类拒读") }
         $bmp = Get-DesignBitmap $geo
@@ -631,6 +642,12 @@ function Invoke-WxOcrOnce {
     } else {
         $hwnd = Find-GameWindow -Pid2 $Pid2
         if ($hwnd -eq [IntPtr]::Zero) { return (New-WxOcrResult -ExitCode 1 -Err "window not found (pid=$Pid2)" -Task $Task -Kind $Kind) }
+        # 前台守卫（2026-11-11 补）：CopyFromScreen 抓的是「屏幕那块区域」，窗口被盖住时抓到的是盖住它的东西——
+        # 图合法、尺寸对、OCR 照跑，只会给出看起来正常的错答案（读成乱码=MISS，或撞上别的窗口文字=假阳性）。
+        # 代价：在前台时多一次 GetForegroundWindow（微秒级）；不在前台时会主动拉回，与 probe/click 行为一致。
+        if (-not (Confirm-WxForeground $hwnd 'OCR')) {
+            return (New-WxOcrResult -ExitCode 7 -Err "game not foreground（拉回重试后仍不在前台），OCR 拒读（防抓遮挡物）" -Task $Task -Kind $Kind)
+        }
         $geo = Get-ClientGeometry $hwnd
         if (-not (Test-WxMinClientW $geo.W)) {
             return (New-WxOcrResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，OCR 拒读" -Task $Task -Kind $Kind)
