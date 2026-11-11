@@ -56,14 +56,9 @@ function Invoke-ProbeHeal {
     if ($r.Err) { return "ERR" }
     return $r.State
 }
-# ---- 轮盘保活 poke（2026-11-01 用户定版：**已废止**）----
-# 原 Invoke-Poke / Invoke-PokeIfDue（115s 节流，后改 240s）全部删除。废止依据（用户原话归纳）：
-#   ① poke 无法重置游戏挂机计时——2026-10-26 实测 115s 间隔下挂机弹窗照样复现；
-#   ② 自动战斗期间 poke 点了没有反应；
-#   ③ 非战斗场景（领体力等界面）本来也不需要戳。
-#   ⇒ 净效果只有每 2 分钟一次的 1.5-1.8s 子进程开销 + 抢前台，无任何收益。
-# 挂机弹窗改由段1/段3 的单源守卫 Invoke-WxGoldGuard 正常处置（分类 POPUP_IDLE → 点确定 → 复验）。
-# wxpoke.ps1 脚本本身保留为人工工具，链路不再调用。
+# ---- 挂机保活：不做（poke 已证伪并删除）----
+# poke 无法重置挂机计时、战斗中点没反应、非战斗场景也不需要，净效果只有子进程开销 + 抢前台。
+# 挂机弹窗由段1/段3 的单源守卫 Invoke-WxGoldGuard 处置（分类 POPUP_IDLE → 点确定 → 复验）。
 function Invoke-Click([string]$steps) {
     & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$scripts\wxclick.ps1" -Pid2 $Pid2 -Steps $steps 2>&1 | ForEach-Object { "$_" }
 }

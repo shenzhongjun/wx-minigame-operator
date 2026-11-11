@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.2.0**（2026-11-10，无代码变更，包内与 v1.1.38 一致）：主城判据改为 OCR 身份区（顶部四按钮 ≥2 或 底部四按钮 ≥2，旧的 town 三探针像素投票删除）、新增页面名称区 `pagetitle`、公会链按新口径重写并修 #40；探针字段 `Power/Welfare/Shop/TownVotes` → `TownTop/TownBot`。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.2.1**（2026-11-11）：文档重构版——包内档案按「点哪里/怎么认」拆成 `coords.md`（坐标）+ `judges.md`（判据），SKILL.md 字符数减 36%，删除已废止的 `wxpoke.ps1`，历史日期全清。功能无变化（命令、输出值、操作方式与 v1.2.0 一致）。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
@@ -70,7 +70,8 @@
 
 | 内容                           | 位置                                          |
 | ---------------------------- | ------------------------------------------- |
-| 坐标/OCR 区域/像素判据/游戏标识          | 包内 `references/coords.md`                   |
+| 点击坐标/缩放换算/游戏标识          | 包内 `references/coords.md`                   |
+| OCR 区域/像素判据/探针阈值          | 包内 `references/judges.md`                   |
 | 游戏数值、机制、术语对照          | 包内 `references/game-mechanics.md`           |
 | 界面按钮语义/判据/红线（零坐标）          | 包内 `references/ui-map.md`                   |
 | 事件根因（1~23 索引，2026-11-08 自包内迁出）                | `开发文档/历史/开发历史-wx-minigame-operator.md` §6                |
@@ -109,12 +110,13 @@
 | 包内文件 | 管什么（唯一入口） |
 |---|---|
 | `SKILL.md` | 调度索引 + 跨版本稳定核心：窗口机制、脚本清单、坐标体系、状态判定、通用排错表、指向各 references 的路由；**上限 200 行** |
-| `references/coords.md` | 坐标/OCR 区域/像素判据/点击锚点/缩放换算/探针校准（纯标定数据）；游戏标识（appid/区服/版本）在头部 |
-| `references/ui-map.md` | 界面按钮语义/判据/红线（**零坐标**，坐标一律指 coords.md） |
+| `references/coords.md` | **点哪里**：设计坐标表、点击锚点、缩放换算、坐标系语义；游戏标识（appid/区服/版本）在头部 |
+| `references/judges.md` | **怎么认**：主城/页面/弹窗/自动战斗判据、OCR 任务区域、探针阈值、量坐标纪律 |
+| `references/ui-map.md` | 界面按钮语义/红线（**零坐标**，坐标指 coords.md、判据指 judges.md） |
 | `references/game-mechanics.md` | 游戏机制与数值、术语对照（消耗/刷新/免费首把/结算落点语义）；**不收任务安排** |
 | `references/run-environment-pitfalls.md` | 运行环境坑全集（执行方式/编码语法/输出捕获/桌面窗口），只收仍会复现的坑 |
 | `references/features/*.md` | 功能流程，每个功能一个文件（目的｜触发｜步骤｜脚本｜坐标引用｜停止条件｜排错） |
-| `scripts/_wxcore.ps1` 的 `WxOcrTasks` | OCR 任务定义（区域/kw/minhit；coords.md 留标定映射行；`wxocr.ps1` 只是薄壳） |
+| `scripts/_wxcore.ps1` 的 `WxOcrTasks` | OCR 任务定义（区域/kw/minhit；judges.md 留标定映射行；`wxocr.ps1` 只是薄壳） |
 | 包外 `开发文档/历史/版本详录.md` | 发版事实与详录（2026-11-06 前在包内 CHANGELOG.md） |
 
 > 例外约定：历史档案**不改史**；作废警示行（删除线/「已作废」标注）**允许保留旧值防反弹**；脚本头注属文档的一部分，改档案时同步核对。
