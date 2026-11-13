@@ -196,7 +196,7 @@ function Invoke-WxProbe {
     $RX0 = 440; $RY0 = 470; $RX1 = 800; $RY1 = 560      # 金色主按钮区
     $SX0 = 420; $SY0 = 380; $SX1 = 760; $SY1 = 540      # 体力弹窗绿色文字区
     $BX = 900; $BY0 = 225; $BH = 220                     # 结算暗红按钮扫描带
-    $NX0 = 30; $NY0 = 130; $NX1 = 160; $NY1 = 520       # 左侧分类栏白字区
+    $NX0 = 30; $NY0 = 130; $NX1 = 160; $NY1 = 520       # 左侧分类栏白字区（仅诊断字段 Side 用，不参与 PAGE 判定）
 
     Init-PxBuf $bmp
 
@@ -319,15 +319,15 @@ function Invoke-WxProbe {
         if ($vTown.IsTown) { $state = "TOWN_PAGE" }
     }
 
+    # PAGE 只报有把握的态，认不出的统一 UNKNOWN。
+    # 2026-11-14 用户裁决：删掉 `CHARSEL`（左侧白像素 ≥400）与 `WORLD_MAP`（左侧白像素 <50 + 金 <50）两条兜底——
+    #   它们数的是角色立绘/留白，与实际页面无关，已多次误导（副本页报 CHARSEL、战斗中报 WORLD_MAP）。
+    #   页面身份一律用 OCR：`charsel`（选择角色）/ `pagetitle`（页面名称带）/ `server`（区服）。
     $page = switch -regex ($state) {
         "SETTLE_PAGE|AUTO_ON|AUTO_OFF" { if ($nSettle -ge 10) { "SETTLE" } else { "BATTLE" } }
         "TOWER_PAGE" { "TOWER" }
         "TOWN_PAGE" { "TOWN" }
-        default {
-            if ($nSide -ge 400) { "CHARSEL" }
-            elseif (($nSide -lt 50) -and ($nGold -lt 50) -and ($nSettle -lt 5)) { "WORLD_MAP" }
-            else { "UNKNOWN" }
-        }
+        default { "UNKNOWN" }
     }
 
     return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $state -Page $page `
@@ -443,7 +443,7 @@ function Invoke-WxPopup {
 #   也就是说：像素判据 STAMINA_POP 命中的其实是「点到资源数字后弹出的道具说明」，
 #   只要有人/脚本碰到体力或邀请函数字就会弹，跟「体力刷没刷完」毫无关系。
 #   ⇒ 正确处置不是停机、也不是换图，而是**点空白关掉它然后继续刷**（2026-11-08 14:00 实机验证：
-#     在关卡详情页点 (1060,680) 空白处，提示立即关闭，探针回到 UNKNOWN/WORLD_MAP）。
+#     在关卡详情页点 (1060,680) 空白处，提示立即关闭，探针回到 UNKNOWN）。
 #   ⇒ 故新增 TOOLTIP 档，判据取「前往」出现 ≥3 次（获取途径每行一个）或含「基础信息/获取途径」。
 #   ⇒ 但它**既是"点到图标的说明"，也是游戏说"不够"的唯一方式**：2026-11-08 14:2x 用户指出
 #     「门票最低要 20 个才能进图」，当时页面门票 16/20、说明里数量 11，全是非零值却真进不去。
