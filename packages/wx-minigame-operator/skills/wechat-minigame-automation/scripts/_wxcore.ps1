@@ -417,7 +417,7 @@ function Invoke-WxPopup {
     return (New-WxPopupResult -ExitCode $exitCode -Popup $cls -GoldBtn $goldBtn -OcrRaw $raw)
 }
 
-# ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #4）============
+# ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #1）============
 # IN : 调用方已判 STAMINA_POP（本函数只读不点，不改游戏状态）；窗口在前台或传 -Img
 # OUT: Kind = TOOLTIP（资源道具说明，点空白关掉即可继续）/ STAMINA（真体力不足）/ TICKET（门票不足，该换图）
 #      / UNKNOWN（读不出）/ ERR（抓图失败）；Raw 为 OCR 原文
@@ -505,7 +505,7 @@ function Invoke-WxStaminaKind {
     return [pscustomobject]@{ Kind = $kind; Raw = $raw; Num = $num; Err = "" }
 }
 
-# ============ 停机前的最终裁定：道具说明 → 关掉继续；其余 → 停机（2026-11-08，待办 #4）============
+# ============ 停机前的最终裁定：道具说明 → 关掉继续；其余 → 停机（2026-11-08，待办 #1）============
 # 为什么单独一层：调用方（wxgrind 两处、状态机）只想知道「继续还是停、停的理由」，不想各写一份关闭逻辑。
 #   OUT: Action = CONTINUE（提示已关闭，回去继续等结算/继续轮询）| STOP（该停）
 #        Reason = TOOLTIP | STAMINA | TICKET | UNKNOWN | ERR | TOOLTIP_UNCLOSED；Raw/Err 透传 OCR 结果

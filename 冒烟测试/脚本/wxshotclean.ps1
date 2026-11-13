@@ -28,7 +28,7 @@ $limit = (Get-Date).AddDays(-$Days)
 
 # 保护闸：被任何脚本或文档按文件名引用的图，一律不动（它们是标定/回归素材，不是过程截图）
 # 2026-11-06 扩围：改扫全仓 *.md/*.ps1（排除 backup/归档/.git）。此前只扫 冒烟测试+开发文档，
-# 漏掉包内 coords.md 的引用，导致 金卡特权礼包弹窗-20261031.png 被误删（开发待办 #22）
+# 漏掉包内 coords.md 的引用，导致 金卡特权礼包弹窗-20261031.png 被误删（开发待办 #19）
 $refText = ''
 foreach ($f in (Get-ChildItem $root -Recurse -File -Include *.ps1, *.md)) {
     if ($f.FullName -match '\\backup\\|\\归档\\|\\.git\\') { continue }
