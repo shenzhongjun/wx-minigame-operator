@@ -33,7 +33,7 @@ for ($i = 1; $i -le $Count; $i++) {
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $hit = $false; $raw = ''
   while ($sw.Elapsed.TotalSeconds -lt $WaitSec) {
-    $o = Invoke-WxOcr -Task ticketpop
+    $o = Test-WxTicketPopup
     if ($o.Err) { "round $i FAIL: ocr err $($o.Err)"; $fail++; break }
     if ($o.Hit) { $hit = $true; $raw = "$($o.Raw)"; break }
     Start-Sleep -Milliseconds 200

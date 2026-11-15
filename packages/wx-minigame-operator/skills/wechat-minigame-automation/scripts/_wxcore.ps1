@@ -425,18 +425,33 @@ function Invoke-WxPopup {
 # 判据只回答一件事：**标题是不是邀请函**。不读数量、不读红字、不判够不够
 #   （用户 2026-11-14 定版：只要这个弹窗出现就是门票不够 → 换图；红字「材料不足」是瞬时的，
 #    全服公告横幅还会压在「数量」行上，所以标题行是唯一稳定信号）。
-# 两档倍数：F=6 在本机 1135×713（S≈1.0）读「冥渊邀请函」；F=8 会丢字；F=12 兜底跨缩放。
+# 两档倍数：F=6 主档，F=12 补齐档。四档窗口实测（2026-11-15）：
+#   1000×624 F=6 只读到 4/5 字、F=12 读全；1138×708 F=6 读全；
+#   1252×779 F=6 读 4 字；1400×871 F=6 只剩 2 字、F=8/10/12/16 都读全。
+#   所以规则是「F=6 读到 ≥3 字就收，否则补跑 F=12 取更全的那份」，不按尺寸写死倍数。
 function Test-WxTicketPopup {
     param([int]$Pid2 = 0, [string]$Img = "")
 
     $t = $script:WxOcrTasks.ticketpop
+    $kw = '邀请函'
+    $cnt = {
+        param($s)
+        if (-not $s) { return 0 }
+        $n = 0
+        foreach ($ch in $kw.ToCharArray()) { if ($s.Contains($ch)) { $n++ } }
+        return $n
+    }
+
     $o = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task ticketpop
     if ($o.Err) { return [pscustomobject]@{ Hit = $false; Raw = ""; Err = "$($o.Err)" } }
-    if ($o.Hit) { return [pscustomobject]@{ Hit = $true; Raw = "$($o.Raw)"; Err = "" } }
+    $n1 = & $cnt "$($o.Raw)"
+    if ($n1 -ge 3) { return [pscustomobject]@{ Hit = $true; Raw = "$($o.Raw)"; Err = "" } }
+
     $o2 = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $t.x0 -Y0 $t.y0 -X1 $t.x1 -Y1 $t.y1 -F 12
-    if ($o2.Err) { return [pscustomobject]@{ Hit = $false; Raw = "$($o.Raw)"; Err = "$($o2.Err)" } }
+    if ($o2.Err) { return [pscustomobject]@{ Hit = ($n1 -ge 2); Raw = "$($o.Raw)"; Err = "" } }
+    $n2 = & $cnt "$($o2.Raw)"
     $raw = if ($o.Raw -ne "" -and $o2.Raw -ne "") { "$($o.Raw)|$($o2.Raw)" } else { "$($o.Raw)$($o2.Raw)" }
-    return [pscustomobject]@{ Hit = $o2.Hit; Raw = $raw; Err = "" }
+    return [pscustomobject]@{ Hit = (($n1 -ge 2) -or ($n2 -ge 2)); Raw = $raw; Err = "" }
 }
 
 # ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #1）============
