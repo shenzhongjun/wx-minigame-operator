@@ -417,6 +417,28 @@ function Invoke-WxPopup {
     return (New-WxPopupResult -ExitCode $exitCode -Popup $cls -GoldBtn $goldBtn -OcrRaw $raw)
 }
 
+# ============ 冥渊邀请函弹窗身份判定（2026-11-15 标定）============
+# IN : 窗口在前台（或 -Img 传完整客户区截图），画面任意
+# OUT: Hit=标题行读到「邀请函」/ Raw=识别原文 / Err=抓图或 OCR 失败
+# 为什么单独一个判据：这个弹窗**没有金色确定钮**，wxpopup 的金钮门控判不出它；
+#   而它与「体力 数量:N」说明页版式完全一样，只有标题不同，所以只能读标题行。
+# 判据只回答一件事：**标题是不是邀请函**。不读数量、不读红字、不判够不够
+#   （用户 2026-11-14 定版：只要这个弹窗出现就是门票不够 → 换图；红字「材料不足」是瞬时的，
+#    全服公告横幅还会压在「数量」行上，所以标题行是唯一稳定信号）。
+# 两档倍数：F=6 在本机 1135×713（S≈1.0）读「冥渊邀请函」；F=8 会丢字；F=12 兜底跨缩放。
+function Test-WxTicketPopup {
+    param([int]$Pid2 = 0, [string]$Img = "")
+
+    $t = $script:WxOcrTasks.ticketpop
+    $o = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task ticketpop
+    if ($o.Err) { return [pscustomobject]@{ Hit = $false; Raw = ""; Err = "$($o.Err)" } }
+    if ($o.Hit) { return [pscustomobject]@{ Hit = $true; Raw = "$($o.Raw)"; Err = "" } }
+    $o2 = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $t.x0 -Y0 $t.y0 -X1 $t.x1 -Y1 $t.y1 -F 12
+    if ($o2.Err) { return [pscustomobject]@{ Hit = $false; Raw = "$($o.Raw)"; Err = "$($o2.Err)" } }
+    $raw = if ($o.Raw -ne "" -and $o2.Raw -ne "") { "$($o.Raw)|$($o2.Raw)" } else { "$($o.Raw)$($o2.Raw)" }
+    return [pscustomobject]@{ Hit = $o2.Hit; Raw = $raw; Err = "" }
+}
+
 # ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #1）============
 # IN : 调用方已判 STAMINA_POP（本函数只读不点，不改游戏状态）；窗口在前台或传 -Img
 # OUT: Kind = TOOLTIP（资源道具说明，点空白关掉即可继续）/ STAMINA（真体力不足）/ TICKET（门票不足，该换图）
@@ -589,6 +611,12 @@ $script:WxOcrTasks = @{
         x0 = 45; y0 = 52; x1 = 400; y1 = 150; kind = 'raw'; f = 6; join = $true; minlen = 2
         boxes = @(@(45, 52, 400, 150, 6), @(45, 52, 400, 150, 8), @(45, 52, 400, 150, 12))
     }
+    # 冥渊邀请函弹窗身份区（2026-11-15 标定）：只读卡片顶部的标题行「冥渊邀请函」。
+    #   卡片实测边界 x≈408-760、y≈147-588（1138×708 设计坐标），标题文字 (515,171)-(613,190)；
+    #   区域四边都留了余量（左沿 445 避开物品图标的白框，右沿 675 收在卡片内，上下各留 25px）。
+    #   只取标题行不取「数量：N」行：全服公告横幅会压在数量行上，而标题行不被压。
+    #   F=6 实测读「冥渊邀请函」，F=8 会丢字读成「冥渊请函」，F=12 又能读全 → 判据用 2 字容错，见 judges.md。
+    ticketpop = @{ x0 = 445; y0 = 145; x1 = 675; y1 = 205; kind = 'kw'; kw = '邀请函'; minhit = 2; f = 6 }
 }
 
 function New-WxOcrResult {
