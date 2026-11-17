@@ -2,7 +2,7 @@
 
 > 本文件只做导航，不放规则。规则各自只有一份：文档类在 `skills/doc-governance`，代码与发版在 `skills/wx-dev`，审查在 `skills/wx-review`。
 > 项目根：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`；项目内路径一律相对项目根书写。
-> 当前主包：**v1.2.1**；最新当前状态以 `开发文档/开发文档-wx-minigame-operator.md`（主档）§1.3/§3、版本事实以 `开发文档/历史/版本详录.md` 为准。
+> 当前主包：**v1.2.1**；最新当前状态以 `开发文档/开发文档-wx-minigame-operator.md`（主档）§1.3、版本事实以 `开发文档/历史/版本详录.md` 为准。
 
 ## 包内 / 包外
 
@@ -14,7 +14,7 @@
 
 | 要做什么 / 查什么 | 去哪 |
 |---|---|
-| 了解项目、当前状态、架构结论、质量红线 | `开发文档/开发文档-wx-minigame-operator.md` §1、§8 |
+| 了解项目、当前状态、架构结论、质量红线 | `开发文档/开发文档-wx-minigame-operator.md` §1、§7 |
 | 写/改/新建/改名/归档任何 .md、文档体检、规则冲突谁为准 | 加载 `skills/doc-governance`，先按「省钱五条」走（权威顺序见其 §6） |
 | 改代码、发版 | 加载 `skills/wx-dev`；发版步骤见其 `references/release.md` |
 | 发版前审查 | 新会话加载 `skills/wx-review` |

@@ -10,9 +10,10 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 ## 0. 只读启动卡
 
 1. 项目根：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`。
-2. **主档** = `开发文档/开发文档-wx-minigame-operator.md`（包外唯一当前状态档），下文一律用“主档”代称。文档规则唯一真相就是本技能；项目根 `README.md` 只做导航（入口表、目录速查）。包内治理规则看主档 §7。
+2. **主档** = `开发文档/开发文档-wx-minigame-operator.md`（包外唯一当前状态档），下文一律用“主档”代称。文档规则唯一真相就是本技能；项目根 `README.md` 只做导航（入口表、目录速查）。包内治理规则看主档 §6。
 3. 第一次动手前跑 `scripts/doccheck.ps1`，把基线违规数告诉用户。
 4. 包内包外两套体系区别先查 `references/two-tracks.md`；不要凭记忆补规则。
+5. 写包内文档（`packages/` 下任何 .md）前必读主档 §6：文件分工看 §6.1，粒度红线（只写操作员必需的结果和结论）看 §6.2。
 
 ## 1. 三问定位
 
