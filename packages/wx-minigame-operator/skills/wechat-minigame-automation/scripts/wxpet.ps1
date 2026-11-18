@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$Pid2 = 0,
     [int]$Target = 4,
     [int]$MaxSec = 420,
@@ -150,9 +150,21 @@ function Invoke-PetResetChain {
     return 'OK'
 }
 
-# ---- 开机断言 ----
+# ---- 开机断言（弹窗压屏时 pagetitle 会读空，先按弹窗态分流）----
 $pg = Test-PetPage
 if ($pg.Err) { "ERR: $($pg.Err)"; exit 9 }
+if (-not $pg.Ok) {
+    $rp = Invoke-WxOcr -Pid2 $Pid2 -Task 'petresetpop'
+    if ($rp.Hit) { "STOP: 停在「返还材料」弹窗，确认会清空天赋，交人工决定（raw=[$($rp.Raw)]）"; exit 9 }
+    $bc = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
+    if ($bc.Hit) {
+        # 升星成功 / 恭喜获得这类可点空白关闭的弹窗：先关掉再重判页面
+        $c = Invoke-PetClick 575 633 800
+        if ($c.Err) { "STOP: 关闭开机残留弹窗失败 $($c.Err)"; exit 9 }
+        Start-Sleep -Milliseconds 500
+        $pg = Test-PetPage
+    }
+}
 if (-not $pg.Ok) { "STOP: 当前不在宠物升星页（pagetitle raw=[$($pg.Raw)]）"; exit 9 }
 "PET_START keep=$($st.keep) rounds=$($st.rounds) light=$($st.light) target=$Target maxsec=$MaxSec"
 if ($DryRun) { "DRYRUN: 页面身份通过，不执行点击"; exit 0 }
