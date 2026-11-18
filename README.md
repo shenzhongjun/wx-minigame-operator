@@ -14,7 +14,7 @@
 
 | 要做什么 / 查什么 | 去哪 |
 |---|---|
-| 了解项目、当前状态、架构结论、质量红线 | `开发文档/开发文档-wx-minigame-operator.md` §1、§7 |
+| 了解项目、当前状态、架构结论、质量红线 | `开发文档/开发文档-wx-minigame-operator.md` §1、§6 |
 | 写/改/新建/改名/归档任何 .md、文档体检、规则冲突谁为准 | 加载 `skills/doc-governance`，先按「省钱五条」走（权威顺序见其 §6） |
 | 改代码、发版 | 加载 `skills/wx-dev`；发版步骤见其 `references/release.md` |
 | 发版前审查 | 新会话加载 `skills/wx-review` |

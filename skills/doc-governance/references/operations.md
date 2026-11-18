@@ -7,7 +7,7 @@
 | 位置 | 路径 | 规则唯一真相 |
 |---|---|---|
 | 包外仓（项目根） | `C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator` | `skills/doc-governance/SKILL.md`（仓根 `README.md` 只做导航） |
-| 包内专家包 | `C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 包内治理规则在主档 §6；包内自身规则内聚于 SKILL.md 与 agent 文件 |
+| 包内专家包 | `C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | 包内治理规则在主档 §5；包内自身规则内聚于 SKILL.md 与 agent 文件 |
 
 动谁读谁那份规范。更细的差别与易错点见 `two-tracks.md`。
 
@@ -35,7 +35,7 @@
 
 ### 包内体检
 
-包内用 `skills/wechat-minigame-automation/scripts/wxdoclint.ps1`，检查 SKILL.md 行数、references 路由完整性和坐标泄漏。包内文档增删还要同步主档 §6 的文件分工表。
+包内用 `skills/wechat-minigame-automation/scripts/wxdoclint.ps1`，检查 SKILL.md 行数、references 路由完整性和坐标泄漏。包内文档增删还要同步主档 §5 的文件分工表。
 
 `wxdoclint` 只管结构和路由，不检查包内文件命名。
 
@@ -53,7 +53,7 @@
 - `doccheck` 不查 `归档/` 和 `backup/`；归档允许旧命名和旧链接。
 - 头注检查只对 2026-11-03 起的新文件生效，存量文档不追溯。
 - 有些脚本故意引用不存在的文件测容错，报断链不等于必须修。
-- 包外 `doccheck` 跳过 `packages/`；包内问题用 `wxdoclint` 和主档 §6。
+- 包外 `doccheck` 跳过 `packages/`；包内问题用 `wxdoclint` 和主档 §5。
 
 ## 5. 记忆边界
 
