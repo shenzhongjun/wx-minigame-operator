@@ -9,9 +9,11 @@ $base = Split-Path -Parent $PSScriptRoot   # skill 根目录（本脚本位于 s
 $required = @(
   'SKILL.md',
   'references\coords.md',
+  'references\judges.md',
   'references\ui-map.md',
   'references\game-mechanics.md',
   'references\run-environment-pitfalls.md',
+  'references\daily-tasks.md',
   'references\features\dungeon-runs.md',
   'references\features\daily-claim.md',
   'assets\btn_auto_off.png',

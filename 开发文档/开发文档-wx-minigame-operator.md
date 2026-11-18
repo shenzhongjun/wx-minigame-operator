@@ -24,7 +24,7 @@
 | 当前版本   | 主包 **v1.2.1**（2026-11-11）：文档重构版——包内档案按「点哪里/怎么认」拆成 `coords.md`（坐标）+ `judges.md`（判据），SKILL.md 字符数减 36%，删除已废止的 `wxpoke.ps1`，历史日期全清。功能无变化（命令、输出值、操作方式与 v1.2.0 一致）。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
-| 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 7 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
+| 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |
 | 判定体系   | 页面身份/自动战斗 = OCR 单判据；战斗/结算 = 像素探针；**弹窗 = wxpopup 表驱动单出口**（probe 只给 GOLD_DIALOG 粗信号）；模板匹配仅存诊断与结算门控                                                    |
 
@@ -92,8 +92,9 @@
 | `references/game-mechanics.md` | 游戏机制与数值、术语对照（消耗/刷新/免费首把/结算落点语义） |
 | `references/run-environment-pitfalls.md` | 运行环境坑全集（执行方式/编码语法/输出捕获/桌面窗口），只收仍会复现的坑 |
 | `references/features/*.md` | 功能流程，每个功能一个文件（目的｜触发｜步骤｜脚本｜坐标引用｜停止条件｜排错） |
+| `references/daily-tasks.md` | 默认每日任务清单（哪些角色做什么、什么顺序；用户口头指令优先） |
 | `scripts/_wxcore.ps1` 的 `WxOcrTasks` | OCR 任务定义（区域/kw/minhit）；judges.md 只留判定结论与用法；`wxocr.ps1` 只是薄壳 |
-| 包内 `agents/wx-minigame-operator.md` | 角色纪律（开局协议/致命五坑/熔断/红线） |
+| 包内 `agents/wx-minigame-operator.md` | 角色纪律（开局协议/致命三坑/熔断/红线） |
 | 包外 `开发文档/历史/版本详录.md` | 发版事实与详录（2026-11-06 前在包内 CHANGELOG.md） |
 | `开发文档/历史/开发历史-wx-minigame-operator.md` §6 | 事件根因（1~23 索引，2026-11-08 自包内迁出） |
 | `开发文档/实机留痕/留痕-探针与坐标标定证据-2026-11-06.md` | 标定证据（过程与旧值对比） |
@@ -119,7 +120,7 @@
 
 ### 5.4 机器校验
 
-维护后运行包内 `scripts\wxdoclint.ps1`：校验 SKILL.md 行数上限、路由完整性（每个 references 文件必须在 SKILL.md 中被提及），并打印行数。退出码非 0 = 有违规，先修复再交付。
+维护后运行 `skills/wx-dev/scripts/wxdoclint.ps1`：校验 SKILL.md 行数上限、路由完整性（每个 references 文件必须在 SKILL.md 中被提及），并打印行数。退出码非 0 = 有违规，先修复再交付。
 
 包外另跑 `skills/doc-governance/scripts/doccheck.ps1`（会跳过 `packages/`，只管包外文档）。**两个 PASS 只是门槛**，人工复查重点两条：① **粒度**——每句是否操作员必需（§5.2 粒度红线，发现实现细节就删或迁出）；② **双源**——同一事实是否两处写全（含文档与脚本头注之间）。包外路径、开发待办、版本史、测试件指针这类分离整改老问题已由分工表和脚本兜底，不必每次全包人工搜。
 

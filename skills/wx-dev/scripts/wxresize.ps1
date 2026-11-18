@@ -6,7 +6,7 @@
 # 参数：-Pid2 0=按标题自动发现；-ClientW/-ClientH 缺省用设计基准值
 # 注意：目标尺寸必须与设计基准同长宽比（±2.5%；2026-10-28 由 ±1.2% 放宽——v1.1.11 画布垂直居中
 #       已支持中等非等比窗，常用 1178×744/1173×741 实测差 ~1.6% 被旧阈值误拒）
-. (Join-Path $PSScriptRoot '_wxcommon.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\_wxcommon.ps1')
 
 $hwnd = Find-GameWindow -Pid2 $Pid2
 if ($hwnd -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }

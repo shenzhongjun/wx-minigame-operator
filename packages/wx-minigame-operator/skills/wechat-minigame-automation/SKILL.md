@@ -20,11 +20,22 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `references/game-mechanics.md` | 游戏数值、机制与术语（体力/邀请函/钻石/免费首把） |
 | `references/features/dungeon-runs.md` | 副本刷取流程（冥渊/圣殿/航路） |
 | `references/features/daily-claim.md` | 每日领体力流程 |
+| `references/daily-tasks.md` | 默认每日任务清单（哪些角色做什么；口头指令优先） |
 | `references/run-environment-pitfalls.md` | 运行环境坑全集（拉子进程必带 `-WindowStyle Hidden`） |
 | `scripts/` `assets/` | 全部脚本；自动战斗模板图 |
-| 专家包 `wx-minigame-operator` | 角色纪律：开局协议/致命五坑/熔断/红线 |
+| 专家包 `wx-minigame-operator` | 角色纪律：开局协议/致命三坑/熔断/红线 |
 
 > 本包独立封闭：包内文档、代码不引用包外任何文件或路径；开发/标定类事务不属操作员职责，发现即上报用户裁决。
+
+## 标准作业顺序
+
+1. 明确当次任务：刷哪些图、哪些角色、领哪些奖；用户没说清 → 停手问。
+2. 开局自检：跑 `wxpreflight.ps1`、读档案、输出自检报告（纪律见专家包）。
+3. 定位窗口拿 pid：`Get-Process WeChatAppEx | Select Id,MainWindowTitle`。
+4. 到主城：未登录走 `wxrelogin`；换角色走 `wxcharsel`。
+5. 按任务类型走流程：刷图 → `references/features/dungeon-runs.md` + `wxgrind`；领奖 → `references/features/daily-claim.md` / `wxclaim` / `wxguildsign`。
+6. 每张图、每个角色按「停止条件」收工，再换下一个。
+7. 全部做完：回报 + 写实机留痕（规格见专家包收尾节）。
 
 ## 执行规则
 
@@ -33,7 +44,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 3. **ON 优先判定，绝不把已开的点关。** 文字是唯一可靠判据（血量、白色 tip、按钮底色都不可靠）。超时或点击超 3 次 → FAIL 截图人工核对。`wxclick auto/autonow` 内部委托 `wxautoensure`，FAIL 时整体 `exit 3`。
 4. 「开启冥渊」点击后必须确认按钮文字已变「冥渊模式」。
 5. **重登/重开后选中的角色重置为第 1 个**；同会话再进选角页则停在上次角色所在屏。选中态 OCR 判不了——选卡一律走 `wxcharsel` 幂等双击。
-6. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（已授权）。**统一口径：最多复活两次；两次仍打不过 = 任务安排有问题，停手上报用户。**
+6. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（已授权）。
 
 ## 运行环境
 
@@ -48,16 +59,15 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 2. 报 `ERR: window not found` → 重查进程列表确认标题还在。
 3. 游戏标识（appid/区服/版本）见 `coords.md` 头部。
 
-## 坐标校准与热区偏移
+## 坐标使用与异常
 
 - 坐标表数字直接传给脚本，`_wxcommon` 按实时客户区等比换算（含居中留边），误差 ≤1px。
-- 截图（`wxshot` 锚定模式）已归一化到设计尺寸，图内像素可直接对照坐标表；`Read` 显示图是缩放图，**严禁直接量取**。
-- 点了没反应 → 按 +30~50px 下移再试一次。命中后固化进档案；连续两次不中 → 熔断，请用户帮忙，不盲点。
+- 截图（`wxshot` 锚定模式）已归一化到设计尺寸，图内像素可直接对照坐标表。
+- 点了没反应、光标不在预期位置或怀疑坐标失效 → 立即停手，截图留证并报告用户；不下移补点，不自行测坐标或重标。
 
 ## 点击规范
 
-- 点击一律精确落在设计坐标，随机扰动已删除，停顿改固定值。
-- 等待以 features 档案实测时长为准；`wxgrind` 用探针轮询等结算（上限 90s）。
+- 点击一律精确落在设计坐标，等待以 features 档案实测时长为准；`wxgrind` 用探针轮询等结算（上限 90s）。
 - 点击落空的常见元凶：过渡未就绪 / 坐标偏差（小热区偏 1px 即失）/ 布局不符 / 前台丢失 / 弹窗遮挡。
 
 ## 状态判定
@@ -89,7 +99,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 | 分类 | 动作 |
 |---|---|
-| `POPUP_PACK` | 点红叉关闭后重探（🚨 涉钱：绝不点 ¥30 金钮） |
+| `POPUP_PACK` | 点红叉关闭后重探（🚨 涉钱：绝不点付款金钮） |
 | `POPUP_IDLE` | 点确定 |
 | `POPUP_EXTEND` | 只点取消 |
 | `POPUP_REVIVE` | 点确定 |
@@ -99,7 +109,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 ## 脚本清单
 
-全部在 `scripts/`，**禁止写往其它目录**；参数详见各脚本头注。
+全部在 `scripts/`，参数详见各脚本头注。
 
 | 脚本 | 用途 | 关键参数 |
 |---|---|---|
@@ -112,15 +122,15 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**） | `-Pid2` |
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回；起终点都走 `Test-WxTownPage`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign -Img` |
 | `wxpopup.ps1` | 弹窗分类器（OCR 关键字分类，主体在 `_wxcore.Invoke-WxPopup`） | `-Pid2 -Img` |
+| `wxblankclose.ps1` | **空白关闭弹窗**：读「点击空白处关闭」，读到就点提示中心并复验消失，读不到不点 | `-Pid2 -Img -NoClick` |
 | `wxautoensure.ps1` | **自动战斗确保（全链唯一入口）**：轮询 OCR → 点锚点 → 重读验证 | `-Pid2 -TimeoutSec` |
 | `wxnav-tower.ps1` | 塔练习导航链：主城 → 副本 → 塔 → 练习模式 → 出战，三段断言 | `-Pid2 -SkipStart` |
-| `wxautostate.ps1` / `wxresize.ps1` / `wxrecrop.ps1` | 按钮状态判定（模板，**仅诊断**）/ 尺寸复位（可选，须与设计同长宽比）/ 模板重裁（**开发侧**，操作员不调用） | `-Img -NoOcr` / `-ClientW -ClientH` / `-ImgOff -ImgOn` |
 | `_wxcommon.ps1` | 公共库：设计坐标常量、窗口查找、等比换算、截图归一化、模板匹配；全部脚本 dot-source | — |
 | `_wxcore.ps1` | 同进程模块库：`Invoke-WxProbe` / `Invoke-WxPopup` / `Invoke-WxOcr` / `Invoke-WxClick` 函数本体，只返回对象不打印。**OCR 引擎在进程内缓存，勿改为每次重建** | — |
 | `_wxflow.ps1` | 策略层：`Invoke-WxGoldGuard` 金弹窗处置、`Wait-WxState` 状态机（含 GOLD/体力三连确认、UNKNOWN 十连深探） | 需先 dot-source `_wxcommon` + `_wxcore` |
-| `wxshot` `wxcrop` `wxbtnsig` `wxrgbcol` `wxwhere` `wxrestore` `wxscroll` `wxenumwin` `wxwhitebox` | 截图/裁剪/签名计数/RGB 采样/窗口位置/恢复前台/滚轮/枚举窗口/白像素包围盒 | 见各脚本头注 |
+| `wxshot` `wxcrop` `wxbtnsig` `wxrgbcol` `wxwhere` `wxrestore` `wxscroll` `wxenumwin` | 截图/裁剪/签名计数/RGB 采样/窗口位置/恢复前台/滚轮/枚举窗口 | 见各脚本头注 |
 
-**路径约束**：本 skill 随专家包安装，一律调用包内 `scripts\` 下的现成脚本（路径未知时先跑 preflight 或搜 `wxpreflight.ps1`，绝不凭记忆猜）。包内文件只读，不新建不改写；确需一次性诊断脚本先问用户放哪，落盘后按铁律做双校验才准执行。
+**路径约束**：本 skill 随专家包安装，一律调用包内 `scripts\` 下的现成脚本。确需一次性诊断脚本先问用户放哪，落盘后按铁律做双校验才准执行。
 
 ## 像素判据
 
@@ -138,7 +148,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 循环「再来一次」 | 间隔 1~2s |
 | 一场战斗时长 | 以 features 档案实测为准，首轮 +3~5s 兜底 |
 
-## 停止条件
+## 单角色停止条件
 
 | 信号 | 含义 |
 |---|---|
@@ -148,7 +158,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 弹「冥渊邀请函 数量:0」 | 停 |
 | 连点两次「再来一次」不进图 | 停，不要反复硬试 |
 
-资源机制与术语见 `references/game-mechanics.md`。今日刷什么、哪个角色做什么，按用户当次指令执行，本手册不预设顺序。
+资源机制与术语见 `references/game-mechanics.md`。今日刷什么、哪个角色做什么：用户当次指令优先；未特别说明时按 `references/daily-tasks.md` 的默认每日清单。
 
 ## 故障排查
 
@@ -161,8 +171,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 点击落进用户其它窗口 | `SetForegroundWindow` 被前台锁拦截 | `wxclick` 已带前台守卫（拒点）；复现 → 停手 |
 | 按钮模板全 UNKNOWN（dist 双高） | 按钮被遮挡/特效扫过/真实布局重排 | 先等 3s 重扫自愈，连续 2 次才动；`wxshot` 人工核对；同比例下仍持续 → **停手报告** |
 | OCR 任务区整区读空、页面目视正常 | 画布垂直居中漂移/区域边距过紧 | 截图留证；能安全继续就继续，阻塞才停手报告；**不得重标区域** |
-| 点了没反应 / 光标不在预期位置 / 首点无效之后正常 | delta 失效、窗口移动、热区偏移、首点只激活窗口 | 读最新 origin 重校准；下移 +30~50px 重试一次；先点标题栏聚焦 |
-| 新量坐标点击全落空 / 探针全零但画面确有目标 | 显示图缩放陷阱、扫描带不符 | 用探针扫色块边界取真实坐标；物理截图 + `-Debug` 重采样 |
+| 点了没反应 / 光标不在预期位置 / 怀疑坐标失效 | 坐标偏差、窗口状态异常或布局变化，原因可能不明 | 立即停手，截图留证并报告；不下移补点、不自行测坐标或重标 |
 | 窗口挪屏幕中间 + 跳重登 | 点了挂机弹窗「取消」 | 该弹窗必须点「确定」；重走登录流程 |
 | `ERR: window not found` | 窗口被关/收回 | 重查 `Get-Process WeChatAppEx` 拿新 pid |
 | 换模型/新会话首次执行自创方法踩坑 | 未读 references 档案 | 专家开局协议强制自检报告 |
@@ -170,5 +179,4 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 ## 遇到手册没记录的图/入口
 
 1. 先查 `coords.md` 与 `references/features/`：有记录直接照跑。
-2. **没有记录 → 停手，截图说明卡在哪，问用户要不要跑、怎么跑。** 不自行标定坐标、不盲点试错——标定和入库是开发侧的事。
-3. 任务结束只回报场次/体力/邀请函与异常；踩坑只说给用户听，不写包内文件。
+2. 不自行标定坐标、不盲点试错——标定和入库是开发侧的事。

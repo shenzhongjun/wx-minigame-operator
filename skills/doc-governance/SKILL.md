@@ -48,7 +48,7 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 
 ```powershell
 # 新建；默认预览，加 -Create 才落盘
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docnew.ps1 -Type 留痕 -Topic "主题" -Source 操作员
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体
 
 # 改名/移动：先只扫引用，用户确认后才 -Apply
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docrefs.ps1 -Pattern "旧文件名"

@@ -632,6 +632,23 @@ $script:WxOcrTasks = @{
     #   只取标题行不取「数量：N」行：全服公告横幅会压在数量行上，而标题行不被压。
     #   F=6 实测读「冥渊邀请函」，F=8 会丢字读成「冥渊请函」，F=12 又能读全 → 判据用 2 字容错，见 judges.md。
     ticketpop = @{ x0 = 445; y0 = 145; x1 = 675; y1 = 205; kind = 'kw'; kw = '邀请函'; minhit = 2; f = 6 }
+    # 「点击空白处关闭」提示带（2026-11-18 标定）：弹窗底部白色小字，出现即说明该弹窗可点空白关掉。
+    #   文字带实测 (506,625)-(644,642)（7 字，宽 138 高 17），区域四边留边后取 (490,606)-(660,660)。
+    #   **区域中心 (575,633) 就是关闭点**——点字上仍在弹窗内，即使命也照样关闭，故不必另标点击坐标。
+    #   判定：7 字池命中 ≥3 即命中（用户 2026-11-18 定），容忍 OCR 丢字；整串读到也直接算命中。
+    blankclose = @{ x0 = 490; y0 = 606; x1 = 660; y1 = 660; kind = 'kw'; kw = '点击空白处关闭'; minhit = 3; f = 6 }
+    # 升星成功弹窗（2026-11-19 标定，洗宠物用）：星级标题与属性行**必须分两框**。
+    #   合框实测把「火」读成「灰」（属性名首字是判定核心，不能被标题行光晕污染），故拆开。
+    #   petstar：标题行「星级」，判据 minhit=1（用户定：星级二字命中任一字即可）。
+    #   petattr：属性行「新 XX强化 0 > N」，判据 minhit=2 且 must='光'（用户定：≥2 字且必须含光）。
+    #   F=8 实测：「光属性强化」稳定含光；偶发把「属」读成「届」，2 字容错可吸收。
+    petstar = @{ x0 = 340; y0 = 290; x1 = 500; y1 = 345; kind = 'kw'; kw = '星级'; minhit = 1; f = 8 }
+    petattr = @{ x0 = 330; y0 = 330; x1 = 600; y1 = 400; kind = 'kw'; kw = '光属性强化'; minhit = 2; must = '光'; f = 8 }
+    # 「返还材料」确认框（2026-11-19 标定，洗宠物重置链）：标题普通字体，F=8 稳定读出。
+    # 用途：点「重置」后确认弹窗真的出来了再点确认键，防误点主界面。
+    # 同弹窗的「恭喜获得」是描边艺术字，六档放大全读不出——不要为它建任务，
+    #   用「blankclose 命中 且 petstar 不命中」认它（见 judges.md）。
+    petresetpop = @{ x0 = 430; y0 = 125; x1 = 720; y1 = 180; kind = 'kw'; kw = '返还材料'; minhit = 2; f = 8 }
 }
 
 function New-WxOcrResult {
@@ -757,6 +774,11 @@ function Invoke-WxOcrOnce {
         if ($TaskDef -and $TaskDef.Contains('kw2')) { $kw2 = $TaskDef.kw2; $pool = "$kw$kw2" }
         $hit = $text.Contains($kw) -or ($kw2 -ne '' -and $text.Contains($kw2))
         if (-not $hit) { $hit = Test-WxKwHit $text $pool $minhit }
+        # must（2026-11-19）：任务可声明「必须出现的字」，字符池容错命中后还要过这一关。
+        # 用途：属性名 2 字容错可能不含关键首字（如「性强化」），洗宠物必须确认是「光」。
+        if ($hit -and $TaskDef -and $TaskDef.Contains('must')) {
+            if (-not $text.Contains([string]$TaskDef.must)) { $hit = $false }
+        }
     }
     $dbg = ""
     if ($Debug) { $dbg = "debug: task=$Task region=($X0,$Y0)-($X1,$Y1) scale=$F lines=$($res.Lines.Count) invert=$(-not $NoInvert)" }

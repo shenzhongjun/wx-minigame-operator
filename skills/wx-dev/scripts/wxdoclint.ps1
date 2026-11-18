@@ -6,7 +6,7 @@
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File wxdoclint.ps1
 
 $ErrorActionPreference = 'Stop'
-$base = Split-Path -Parent $PSScriptRoot   # skill 根目录
+$base = Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation'   # 包内 skill 根目录（本脚本已移至 wx-dev/scripts，仅工作区可用）
 
 $fail = @()
 Write-Host '=== wxdoclint 文档结构校验 ==='

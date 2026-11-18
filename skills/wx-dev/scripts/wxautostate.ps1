@@ -12,7 +12,7 @@
 #   目的是救「按钮换皮/文字被特效遮挡」等模板失配场景，不改变已锁定行为。-NoOcr 关闭兜底。
 # 输出：BTN_STATE=ON|OFF|UNKNOWN + dist_on/dist_off 诊断值（OCR 生效时追加 ocr=[文本](兜底)）
 # -Img 模式：离线分析指定截图（标定/验证用）；默认实时截屏（-Pid2 0=按标题自动发现）
-. (Join-Path $PSScriptRoot '_wxcommon.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\_wxcommon.ps1')
 
 if ($Img -ne "") {
     if (-not (Test-Path $Img)) { "ERR: image not found: $Img"; exit 4 }
@@ -58,7 +58,7 @@ elseif ($inBattle -and $dOff -le 0.25 -and $dOff -lt $dOn) { $state = "OFF" }
 # OCR 兜底：模板失配但该区确实有文字时才触发，OCR 只认明确关键字，其余保持 UNKNOWN
 $ocrNote = ""
 if ($state -eq "UNKNOWN" -and $maskPx -ge 60 -and -not $NoOcr) {
-    $ocrArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'wxocr.ps1'), '-Task', 'autobtn')
+    $ocrArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\wxocr.ps1'), '-Task', 'autobtn')
     if ($Img -ne "") { $ocrArgs += @('-Img', $Img) } else { $ocrArgs += @('-Pid2', "$Pid2") }
     $os = "UNKNOWN"; $ot = ""
     foreach ($line in (& "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" @ocrArgs 2>&1)) {

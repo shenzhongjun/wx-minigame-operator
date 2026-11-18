@@ -5,7 +5,7 @@
 # 前提：两张实拍截图（-ImgOff 按钮为「自动战斗」关态 / -ImgOn 为「取消自动」开态），完整客户区 PNG；
 #       非设计尺寸会自动最近邻归一化到 1138x708，模板始终落在设计坐标系
 # 安全：任何一步失败自动回滚（模板与 _wxcommon 均先备份）；完成后必须过离线回归（基准：测试图片集/回归图片/ + 回归清单.md）才算交付
-. (Join-Path $PSScriptRoot '_wxcommon.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\_wxcommon.ps1')
 $ErrorActionPreference = 'Stop'
 if ($ImgOff -eq "" -or $ImgOn -eq "" -or -not (Test-Path $ImgOff) -or -not (Test-Path $ImgOn)) {
     "ERR: 需提供 -ImgOff <关态截图> -ImgOn <开态截图>（完整客户区 PNG）"; exit 4
@@ -68,7 +68,7 @@ $assets = Get-WxAssetsDir
 $stamp = "$($WX_CLIENT_W)x$($WX_CLIENT_H)"
 Copy-Item "$assets\btn_auto_off.png" "$assets\btn_auto_off.png.bak-$stamp" -Force
 Copy-Item "$assets\btn_auto_on.png"  "$assets\btn_auto_on.png.bak-$stamp" -Force
-$commonPath = Join-Path $PSScriptRoot '_wxcommon.ps1'
+$commonPath = Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\_wxcommon.ps1'
 Copy-Item $commonPath "$commonPath.bak" -Force
 "backed up: btn_auto_*.png.bak-$stamp + _wxcommon.ps1.bak"
 

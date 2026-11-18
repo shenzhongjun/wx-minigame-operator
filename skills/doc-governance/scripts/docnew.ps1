@@ -2,13 +2,13 @@
 # 用途：新建文档时自动算日期、拼合规文件名、落对应目录、填头注骨架，避免手敲日期出错。
 # 铁律参考：命名规范见 skills/doc-governance/SKILL.md §6（活文档不带日期，事件记录才带日期）。
 # 用法：
-#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 留痕 -Topic "五角色刷本" -Source 操作员
-#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 留痕 -Topic "五角色刷本" -Source 操作员 -Create
+#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体
+#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体 -Create
 # 退出码：0=成功（预览或已创建）；1=参数非法；2=目标已存在。
 
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('留痕', '交接', '代码审查', '方案', '接口契约')]
+  [ValidateSet('交接', '代码审查', '方案', '接口契约')]
   [string]$Type,
 
   [Parameter(Mandatory = $true)]
@@ -32,28 +32,9 @@ if ($Topic.Trim().Length -eq 0) {
 }
 
 $date = Get-Date -Format 'yyyy-MM-dd'
-$srcLabel = if ($Source) { $Source } else { '（填写：操作员 / 开发体 / 用户）' }
+$srcLabel = if ($Source) { $Source } else { '（填写：开发体 / 用户）' }
 
 switch ($Type) {
-  '留痕' {
-    $dir = '开发文档\实机留痕'
-    $name = "留痕-$Topic-$date.md"
-    $body = @(
-      "# 留痕 · $Topic（$date）",
-      '',
-      "> 触发：",
-      "> 来源：$srcLabel",
-      "> 配套待办：``开发文档/待办/待办清单.md``",
-      '',
-      '## 一、执行范围',
-      '',
-      '## 二、战绩 / 结果',
-      '',
-      '## 三、遇到的坑',
-      '',
-      '## 四、现场数据'
-    )
-  }
   '交接' {
     $dir = '开发文档\交接'
     $name = "工作交接文档-wx-minigame-operator-$Topic-$date.md"
@@ -68,9 +49,7 @@ switch ($Type) {
       '',
       '## 二、本次完成',
       '',
-      '## 三、认知沉淀（给下一轮的人）',
-      '',
-      '## 四、游戏状态'
+      '## 三、认知沉淀（给下一轮的人）'
     )
   }
   '代码审查' {

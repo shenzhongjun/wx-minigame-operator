@@ -4,7 +4,7 @@
 #   gold   模式：R>200 G>140 B<110 R-B>90 金色像素（金框/金标签检测标定，选角卡/副本tab/练习tab）
 # 用法：wxwhitebox.ps1 -Img <png> [-X0 -Y0 -X1 -Y1 -Thresh -Mode]
 # 输入图非设计尺寸会自动最近邻归一化到 1138x708，bbox 输出即设计坐标
-. (Join-Path $PSScriptRoot '_wxcommon.ps1')
+. (Join-Path $PSScriptRoot '..\..\..\packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\_wxcommon.ps1')
 $bmp = New-Object System.Drawing.Bitmap $Img
 if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
     $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
