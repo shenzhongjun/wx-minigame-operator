@@ -123,7 +123,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回；起终点都走 `Test-WxTownPage`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign -Img` |
 | `wxpopup.ps1` | 弹窗分类器（OCR 关键字分类，主体在 `_wxcore.Invoke-WxPopup`） | `-Pid2 -Img` |
 | `wxblankclose.ps1` | **空白关闭弹窗**：读「点击空白处关闭」，读到就点提示中心并复验消失，读不到不点 | `-Pid2 -Img -NoClick` |
-| `wxpet.ps1` | **洗宠物循环**：一键添加→升星→判光；非光自动重置重来，连续 `Target` 次光即完成 | `-Target -MaxSec -Once -DryRun -ResetState` |
+| `wxpet.ps1` | **洗宠物循环**：一键添加→升星→判光；非光直接重置重来，连续 `Target` 次光即收工（不判到顶、不做逐步断言） | `-Target -MaxSec -PopupWaitMs -Once -DryRun -ResetState -Timing -BlindShotRounds` |
 | `wxautoensure.ps1` | **自动战斗确保（全链唯一入口）**：轮询 OCR → 点锚点 → 重读验证 | `-Pid2 -TimeoutSec` |
 | `wxnav-tower.ps1` | 塔练习导航链：主城 → 副本 → 塔 → 练习模式 → 出战，三段断言 | `-Pid2 -SkipStart` |
 | `_wxcommon.ps1` | 公共库：设计坐标常量、窗口查找、等比换算、截图归一化、模板匹配；全部脚本 dot-source | — |

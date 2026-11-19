@@ -868,14 +868,17 @@ function New-WxClickResult {
 
 # IN : 游戏窗口存在（可被拉前台）
 # OUT: Log 内逐条为实际点击落点；ExitCode 0=全部执行完，7=前台/最小窗守卫拒绝，3=auto 步骤失败，1=窗口未找到
+# 节拍参数（2026-11-20 新增，默认值与历史写死值完全一致，老调用方行为零变化）：
+#   -FocusWaitMs 每次调用拉前台后等待，默认 350；调用方确认已在最前时可传 0
+#   -StepGapMs   每步落点前等待，默认 250；高速连点链路可传更小值
 function Invoke-WxClick {
-    param([string]$Steps = "", [int]$Pid2 = 0)
+    param([string]$Steps = "", [int]$Pid2 = 0, [int]$FocusWaitMs = 350, [int]$StepGapMs = 250)
 
     $log = New-Object System.Collections.ArrayList
     $h = Find-GameWindow -Pid2 $Pid2
     if ($h -eq [IntPtr]::Zero) { return (New-WxClickResult -ExitCode 1 -Err "window not found (pid=$Pid2)") }
     [WXCommon]::SetForegroundWindow($h) | Out-Null
-    Start-Sleep -Milliseconds 350
+    if ($FocusWaitMs -gt 0) { Start-Sleep -Milliseconds $FocusWaitMs }
     if (-not (Confirm-WxForeground $h)) {
         return (New-WxClickResult -ExitCode 7 -Err "game not foreground (拉回重试后仍不在前台)，拒绝点击" -Log @("DONE"))
     }
@@ -906,7 +909,7 @@ function Invoke-WxClick {
         $g = Get-ClientGeometry $h
         $p = ConvertTo-ScreenPoint $g $x $y
         $ax = $p.X; $ay = $p.Y
-        Start-Sleep -Milliseconds 250
+        if ($StepGapMs -gt 0) { Start-Sleep -Milliseconds $StepGapMs }
         [WXCommon]::SetCursorPos($ax, $ay) | Out-Null
         Start-Sleep -Milliseconds 100
         [WXCommon]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
