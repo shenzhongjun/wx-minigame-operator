@@ -112,9 +112,29 @@ function Wait-PetStar([int]$timeoutSec) {
     return @{ Hit = $false; Raw = 'TIMEOUT' }
 }
 
+# 关闭「可点空白关闭」的弹窗：点左上空白区 (200,580)，最多 3 次，复验提示消失。
+# 为什么不用提示文字中心 (575,633)：2026-11-19 实测升星成功弹窗点那里不关，点空白才关。
+function Close-PetPopup {
+    for ($i = 0; $i -lt 3; $i++) {
+        $c = Invoke-PetClick 200 580 700
+        if ($c.Err) { return $false }
+        Start-Sleep -Milliseconds 400
+        $bc = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
+        if (-not $bc.Hit) { return $true }
+    }
+    return $false
+}
+
 # 重置链：点重置 → 断言返还材料 → 确认 → 关恭喜获得
 # 返回 'OK' / 错误说明
 function Invoke-PetResetChain {
+    # 点击前必须确认前台：被切走时点重置会被吞，后面误报「弹窗未出现」
+    $fg = $false
+    for ($k = 0; $k -lt 3; $k++) {
+        if (Confirm-WxForeground $hwnd 'pet-reset') { $fg = $true; break }
+        Start-Sleep -Milliseconds 600
+    }
+    if (-not $fg) { return 'ERR: 窗口拉不回前台，重置未执行' }
     $c = Invoke-PetClick $PT_RESET[0] $PT_RESET[1] 1500
     if ($c.Err) { return "ERR: 点重置失败 $($c.Err)" }
     $rp = $null
@@ -128,22 +148,15 @@ function Invoke-PetResetChain {
     if (-not ($rp -and $rp.Hit)) { return "ERR: 返还材料弹窗未出现（raw=[$($rp.Raw)]）" }
     $c = Invoke-PetClick $PT_CONFIRM[0] $PT_CONFIRM[1] 1800
     if ($c.Err) { return "ERR: 点重置确认失败 $($c.Err)" }
-    # 「恭喜获得」= blankclose 命中且 petstar 不命中；关闭后复验消失
-    $closed = $false
+    # 「恭喜获得」= blankclose 命中且 petstar 不命中；等它出现再关
+    $seen = $false
     for ($i = 0; $i -lt 8; $i++) {
         $bc = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
-        if ($bc.Hit) {
-            $bx = 575; $by = 633
-            $cc = Invoke-PetClick $bx $by 800
-            if ($cc.Err) { return "ERR: 关闭恭喜获得失败 $($cc.Err)" }
-            Start-Sleep -Milliseconds 500
-            $v = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
-            if (-not $v.Hit) { $closed = $true; break }
-            return 'ERR: 恭喜获得点了仍在'
-        }
+        if ($bc.Hit) { $seen = $true; break }
         Start-Sleep -Milliseconds 400
     }
-    if (-not $closed) { return 'ERR: 恭喜获得弹窗未出现' }
+    if (-not $seen) { return 'ERR: 恭喜获得弹窗未出现' }
+    if (-not (Close-PetPopup)) { return 'ERR: 恭喜获得点了仍在' }
     # 回到升星页
     $pg = Test-PetPage
     if (-not $pg.Ok) { return "ERR: 重置后不在宠物页（pagetitle raw=[$($pg.Raw)]）" }
@@ -159,9 +172,7 @@ if (-not $pg.Ok) {
     $bc = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
     if ($bc.Hit) {
         # 升星成功 / 恭喜获得这类可点空白关闭的弹窗：先关掉再重判页面
-        $c = Invoke-PetClick 575 633 800
-        if ($c.Err) { "STOP: 关闭开机残留弹窗失败 $($c.Err)"; exit 9 }
-        Start-Sleep -Milliseconds 500
+        if (-not (Close-PetPopup)) { "STOP: 关闭开机残留弹窗失败"; exit 9 }
         $pg = Test-PetPage
     }
 }
@@ -179,7 +190,8 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
     $c = Invoke-PetClick $PT_ADD[0] $PT_ADD[1] 800
     if ($c.Err) { "STOP: 一键添加点击失败 $($c.Err)"; $exitCode = 9; break }
 
-    # 2) 升星
+    # 2) 升星（点前记槽位签名：判首点是否被吞 / 升星是否已生效）
+    $sigBefore = Get-PetSlotSig
     $c = Invoke-PetClick $PT_UP[0] $PT_UP[1] 600
     if ($c.Err) { "STOP: 升星点击失败 $($c.Err)"; $exitCode = 9; break }
 
@@ -188,16 +200,33 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
     if ($star.Raw -eq 'UNAVAILABLE') { "STOP: OCR 不可用"; $exitCode = 9; break }
 
     if (-not $star.Hit) {
-        # 4) 判到顶：再点一次一键添加，槽位签名不变才是到顶（无消耗，可安全验证）
-        $sig1 = Get-PetSlotSig
-        $c = Invoke-PetClick $PT_ADD[0] $PT_ADD[1] 1200
-        if ($c.Err) { "STOP: 到顶复验点击失败 $($c.Err)"; $exitCode = 9; break }
-        $sig2 = Get-PetSlotSig
-        $changed = ([math]::Abs($sig2 - $sig1) -gt 200000)
-        if ($changed) {
-            "STOP: 升星无弹窗但槽位有变化，状态不明（sig $sig1→$sig2），人工核对"
+        # 前台门禁（2026-11-19 停机教训）：窗口被切走时点击会被吞，升星无弹窗 + 槽位不变
+        # 会被误判成「到顶」。拉不回前台就停机，绝不猜。
+        if (-not (Confirm-WxForeground $hwnd 'pet-top')) {
+            "STOP: 升星无弹窗且窗口拉不回前台，点击可能被吞，状态不明，人工核对"
             $exitCode = 9; break
         }
+        $sigAfter = Get-PetSlotSig
+        if ([math]::Abs($sigAfter - $sigBefore) -gt ($sigBefore * 0.02)) {
+            "STOP: 升星已生效（槽位已变）但没读到成功弹窗，结果不明，人工核对"
+            $exitCode = 9; break
+        }
+        # 槽位没变：再点一键添加，区分「首点被吞」和「到顶」
+        $c = Invoke-PetClick $PT_ADD[0] $PT_ADD[1] 1200
+        if ($c.Err) { "STOP: 到顶复验点击失败 $($c.Err)"; $exitCode = 9; break }
+        $sigAdd = Get-PetSlotSig
+        if ([math]::Abs($sigAdd - $sigAfter) -gt ($sigAfter * 0.02)) {
+            # 按钮有效 → 刚才升星首点被吞，补点一次（槽位已满，不会重复升星）
+            "ROUND=$round RETRY=UP（升星首点被吞，补点一次）"
+            $c = Invoke-PetClick $PT_UP[0] $PT_UP[1] 600
+            if ($c.Err) { "STOP: 补点升星失败 $($c.Err)"; $exitCode = 9; break }
+            $star = Wait-PetStar 10
+            if (-not $star.Hit) { "STOP: 补点升星仍无弹窗，人工核对"; $exitCode = 9; break }
+        }
+    }
+
+    if (-not $star.Hit) {
+        # 4) 到顶（升星、一键添加都没反应）
         "ROUND=$round RESULT=TOP keep=$($st.keep)"
         if ($st.keep -ge $Target) { "PET_DONE keep=$($st.keep) rounds=$round"; $exitCode = 0; break }
         $r = Invoke-PetResetChain
@@ -214,10 +243,7 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
     $isLight = $attr.Hit
 
     # 6) 关弹窗
-    $bx = 575; $by = 633
-    $c = Invoke-PetClick $bx $by 800
-    if ($c.Err) { "STOP: 关闭升星弹窗失败 $($c.Err)"; $exitCode = 9; break }
-    Start-Sleep -Milliseconds 400
+    if (-not (Close-PetPopup)) { "STOP: 升星弹窗关不掉"; $exitCode = 9; break }
 
     if ($isLight) {
         $st.keep++
