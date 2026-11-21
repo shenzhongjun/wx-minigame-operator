@@ -48,7 +48,6 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 ## 运行环境
 
-- **仅支持当前这台电脑**（跨机器移植不在范围内）。
 - 屏幕/DPI：2560×1440 @125%，坐标体系 DPI-aware。
 - **客户区结构**：`[微信内嵌标题栏 固定 55px，不随窗口缩放] + [游戏画布 等比缩放 + 居中]`。常量 `$WX_CHROME_H=55` 由 preflight 自动审计，不符即停机。结构细节、换算公式与两种抓图语义见 `coords.md`。
 - **铁律：换算严禁手算**——正向 `ConvertTo-ScreenPoint`、反向 `ConvertFrom-ScreenPoint`。`wxshot -Raw` 截图 ≠ 设计坐标。
