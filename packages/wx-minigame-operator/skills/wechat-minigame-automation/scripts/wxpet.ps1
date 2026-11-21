@@ -8,7 +8,8 @@
     [switch]$ResetState,
     [switch]$Once,
     [switch]$DryRun,
-    [switch]$Timing
+    [switch]$Timing,
+    [switch]$Quiet
 )
 # wxpet.ps1 — 洗宠物（宠物培养-升星 连刷）循环
 # 2026-11-19 v2 提速版（用户定稿）：整轮只保留一个判据——升星后读到「光属性强化」。
@@ -55,8 +56,11 @@ $PT_RESET = @(702, 172)    # 宠物页右侧「重置」
 $PT_CONFIRM = @(570, 586)  # 返还材料弹窗「重置」确认
 $PT_BLANK = @(200, 580)    # 可点空白关闭弹窗的关闭点（2026-11-19 实测：提示文字中心不关）
 
-# 连续零光报警线：正常出光率约 10%，50 连空概率 0.9^50≈0.5%
-$ZERO_LIGHT_LIMIT = 50
+# 连续零光报警线：正常出光率约 10%，120 连空概率 0.9^120≈3e-6（1 万轮误报约 3%）
+# 2026-11-20 实测教训：原来定 50 轮，1 万轮光靠运气就会误停约 50 次（0.9^50≈0.5%/轮）。
+# 触发后先复判页面：仍在宠物升星页 = 坏运气，记一次并继续；连续两次触发（≈240 轮零光）才停机。
+$ZERO_LIGHT_LIMIT = 120
+$ZERO_LIGHT_GUARD_MAX = 2
 
 $proj = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
 if ($StateFile -eq "") { $StateFile = Join-Path $proj '运行数据\pet-wash-state.json' }
@@ -134,6 +138,7 @@ $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 $swPh = [System.Diagnostics.Stopwatch]::StartNew()
 $exitCode = 2
 $missStreak = 0
+$zeroGuard = 0
 $run = 0   # 本次运行的轮数（与状态文件累计 rounds 分开：盲点截图门控用这个）
 
 # 点击合批：Invoke-WxClick 每调用一次都要重新找窗口 + 拉前台睡 350ms。
@@ -166,12 +171,19 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
     Add-Tim 'popup+attr' ([int]$swPh.ElapsedMilliseconds)
     if ($attr.Err) { "STOP: 属性读取报错 $($attr.Err)（不当「不是光」处理）"; $exitCode = 9; break }
     if ($attr.Kind -eq 'unavailable') { "STOP: OCR 不可用"; $exitCode = 9; break }
+    # 2026-11-20 维护实战：弹窗盖住属性行时读到「服务器维护中，请…」，此时点什么都没用，
+    # 必须立刻停，别把整段预算耗在盲点上。
+    if ($attr.Raw -like '*维护*') {
+        "STOP: 弹窗提示「服务器维护中」，服务端不可用，等维护结束后再跑（未点任何按钮）"
+        $exitCode = 9; break
+    }
 
     if ($attr.Hit) {
         # 4a) 出光：先计数；够数就趁弹窗还在截图留证，然后才关窗收工
         $st.keep++
         $st.light++
         $missStreak = 0
+        $zeroGuard = 0
         $isDone = ($st.keep -ge $Target)
         "ROUND=$round RESULT=LIGHT raw=[$($attr.Raw)] keep=$($st.keep)"
         if ($isDone) { Save-PetShot 'final' }
@@ -196,7 +208,7 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
     }
 
     # 4b) 没读到光：关掉可能的弹窗 → 重置 → 清零 → 下一轮（全程不再断言行不行）
-    "ROUND=$round RESULT=OTHER raw=[$($attr.Raw)] keep=0"
+    if (-not $Quiet) { "ROUND=$round RESULT=OTHER raw=[$($attr.Raw)] keep=0" }
     if ($blind) {
         # 验证模式：逐步点击，每步后截图（只用于确认盲点没点歪）
         $c = Invoke-PetChain ("{0}:{1}:200" -f $PT_BLANK[0], $PT_BLANK[1])
@@ -220,9 +232,20 @@ while ($swTotal.Elapsed.TotalSeconds -lt $MaxSec) {
 
     if ($missStreak -ge $ZERO_LIGHT_LIMIT) {
         Save-PetShot "zerolight-$missStreak"
-        "STOP: 连续 $missStreak 轮没出光（正常约 10% 出光率），疑似点击未生效或判据失效，截图已存"
-        $exitCode = 9
-        break
+        $pg2 = Test-PetPage
+        if ($pg2.Err -or -not $pg2.Ok) {
+            "STOP: 连续 $missStreak 轮没出光且不在宠物升星页（raw=[$($pg2.Raw)]），截图已存"
+            $exitCode = 9
+            break
+        }
+        $zeroGuard++
+        if ($zeroGuard -ge $ZERO_LIGHT_GUARD_MAX) {
+            "STOP: 连续 $($missStreak * $zeroGuard) 轮以上没出光，疑似点击未生效，截图已存"
+            $exitCode = 9
+            break
+        }
+        "WARN: 连续 $missStreak 轮没出光，但仍在宠物升星页（读到的都是真实天赋名），按坏运气继续（第 $zeroGuard 次）"
+        $missStreak = 0
     }
     if ($Once) { break }
 }
