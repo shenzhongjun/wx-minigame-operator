@@ -7,9 +7,17 @@
 
 param(
     [string]$ImgDir = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\测试图片集\回归图片',
-    [string]$PkgScripts = 'C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator\skills\wechat-minigame-automation\scripts',
+    [string]$PkgScripts = '',
     [switch]$SkipOcr
 )
+
+# 默认加载**源码**（packages/），不加载货架已部署副本。
+# 2026-11-21 修正：原默认值指向 ~\.workbuddy\plugins\marketplaces\... 的已部署副本，
+#   源码改了但没发版时，回归会静默拿旧代码跑出「全绿」，等于闸门失效。
+if ($PkgScripts -eq '') {
+    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $PkgScripts = Join-Path $root 'packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts'
+}
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PkgScripts '_wxcommon.ps1')

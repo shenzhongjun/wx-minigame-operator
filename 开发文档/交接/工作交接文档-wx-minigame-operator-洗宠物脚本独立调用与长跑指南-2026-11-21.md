@@ -3,6 +3,7 @@
 > 会话：开发体
 > 上一份：工作交接文档-wx-minigame-operator-洗宠物功能交付与提速建议-2026-11-19.md
 > 活跃待办唯一入口：`开发文档/待办/待办清单.md`
+> 发版放行（2026-11-21）：`wxpet.ps1` 最后一次加固（提交 `afe9ff9`：维护弹窗立即停机、零光阈值 120 轮复判、`-Quiet`）**未在包内脚本形态做实机验证**，实机跑的是 pet-reroll 内嵌副本。用户当日在知情下明确放行，随 v1.3.0 发版。
 
 ## 一、一句话结论
 
@@ -99,7 +100,7 @@ PET_TIME runrounds=100 perround=5220ms click=396835ms popup+attr=130382ms  ← �
 
 ```
 ROUND=xxxx RESULT=LIGHT raw=[光属性强化] keep=4
-SHOT tag=final path=...\测试图片集\运行截图\洗宠物-final-20261121-xxxxxx.png
+SHOT tag=final path=...\测试图片集\运行截图\洗宠物-final-<日期>-<时分秒>.png
 PET_DONE keep=4 rounds=xxxx（只在此处收工，未点重置）
 ```
 
