@@ -4,12 +4,14 @@
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File doccheck.ps1 [-Root <项目根>]
 # 退出码：0=零违规；1=有违规。
 
+# -Root 留空则按脚本位置推导（scripts → doc-governance → skills → 项目根），换机器/换用户名都不用改
 param(
-  [string]$Root = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator',
+  [string]$Root = '',
   [string]$NoteFrom = '2026-11-03'
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) }
 
 if (-not (Test-Path $Root)) {
   Write-Host "[FAIL] 项目根不存在：$Root" -ForegroundColor Red

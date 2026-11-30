@@ -353,7 +353,11 @@ function Get-DesignRegion {
 }
 
 # ---- 资产目录（包内相对定位，禁止绝对路径）----
-function Get-WxAssetsDir { Join-Path (Split-Path -Parent $PSScriptRoot) 'assets' }
+# 脚本由 exe 从内存执行时没有 $PSScriptRoot，exe 会通过 PET_REROLL_ASSETS_DIR 指定释放目录
+function Get-WxAssetsDir {
+    if ($env:PET_REROLL_ASSETS_DIR) { return $env:PET_REROLL_ASSETS_DIR }
+    Join-Path (Split-Path -Parent $PSScriptRoot) 'assets'
+}
 
 # ---- 自动战斗按钮模板匹配（唯一判据=按钮文字；与血量/tip/底色零关系）----
 function Get-WxBmpMask([System.Drawing.Bitmap]$b, [int]$ox, [int]$oy, [int]$w = 0, [int]$h = 0) {

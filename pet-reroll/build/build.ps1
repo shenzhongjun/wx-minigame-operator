@@ -2,6 +2,7 @@
 
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src\PetReroll.cs'
+$ico = Join-Path $root 'src\PetReroll.ico'
 $out = Join-Path $root 'build\PetReroll.exe'
 $rt = Join-Path $root 'runtime'
 
@@ -19,19 +20,58 @@ if (-not $hasBom) {
 
 New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
 
-# 脚本资源：运行时释放到 %LOCALAPPDATA%\PetReroll\runtime
-$res = New-Object System.Collections.Generic.List[string]
-$res.Add("/resource:$rt\petworker.ps1,petworker.ps1")
-$res.Add("/resource:$rt\_wxcommon.ps1,_wxcommon.ps1")
-$res.Add("/resource:$rt\_wxcore.ps1,_wxcore.ps1")
-Get-ChildItem (Join-Path $rt 'assets') -Filter *.png | ForEach-Object {
-    $res.Add("/resource:$($_.FullName),assets.$($_.Name)")
+# ---- 运行时脚本不落明文 ----
+# 把 petworker.ps1 里 dot-source 两个库的两行，替换成两个库的正文，拼成一个资源 petbundle.txt。
+# exe 运行时不释放 .ps1，而是从自身资源读出后经 Invoke-Expression 执行，普通用户无法翻目录改脚本。
+# 源码仍保持分文件，方便直接调试；拼接只发生在打包时。
+$utf8 = New-Object Text.UTF8Encoding $false
+$workerPath = Join-Path $rt 'petworker.ps1'
+$commonPath = Join-Path $rt '_wxcommon.ps1'
+$corePath = Join-Path $rt '_wxcore.ps1'
+$workerLines = [IO.File]::ReadAllLines($workerPath, $utf8)
+$commonLines = [IO.File]::ReadAllLines($commonPath, $utf8)
+$coreLines = [IO.File]::ReadAllLines($corePath, $utf8)
+
+$dotIdx = -1
+for ($i = 0; $i -lt $workerLines.Count; $i++) {
+    if ($workerLines[$i] -match "Join-Path\s+\`$PSScriptRoot\s+'_wxcommon\.ps1'") { $dotIdx = $i; break }
+}
+if ($dotIdx -lt 1) { throw "petworker.ps1 里找不到 _wxcommon.ps1 的 dot-source 行，无法拼接" }
+if ($workerLines[$dotIdx + 1] -notmatch "_wxcore\.ps1") {
+    throw "petworker.ps1 的 dot-source 顺序变化：_wxcore.ps1 应紧跟 _wxcommon.ps1"
 }
 
-& $csc /nologo /target:winexe /optimize+ /out:$out `
-    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    @res $src
+$bundleLines = @()
+$bundleLines += $workerLines[0..($dotIdx - 1)]
+$bundleLines += $commonLines
+$bundleLines += $coreLines
+$bundleLines += $workerLines[($dotIdx + 2)..($workerLines.Count - 1)]
+$bundle = $bundleLines -join "`r`n"
+# 脚本块里 $PSScriptRoot 为空，统一改成 exe 经环境变量传进来的运行时目录
+$bundle = $bundle.Replace('$PSScriptRoot', '$env:PET_REROLL_RUNTIME')
+$bundle = $bundle.TrimStart([char]0xFEFF)
 
-if ($LASTEXITCODE -ne 0) { throw "编译失败（csc 退出码 $LASTEXITCODE）" }
+$bundlePath = Join-Path $env:TEMP ('petbundle-' + [guid]::NewGuid().ToString('N') + '.txt')
+[IO.File]::WriteAllText($bundlePath, $bundle, $utf8)
+
+try {
+    # 资源：图片运行时释放到 runtime；脚本只留拼接后的 petbundle.txt，不落盘
+    $res = New-Object System.Collections.Generic.List[string]
+    $res.Add("/resource:$bundlePath,petbundle.txt")
+    $res.Add("/resource:$rt\assets\qr_author.jpg,assets.qr_author.jpg")
+    Get-ChildItem (Join-Path $rt 'assets') -Filter *.png | ForEach-Object {
+        $res.Add("/resource:$($_.FullName),assets.$($_.Name)")
+    }
+    if (-not (Test-Path $ico)) { throw "找不到图标：$ico" }
+
+    & $csc /nologo /target:winexe /optimize+ /win32icon:$ico /out:$out `
+        /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+        @res $src
+
+    if ($LASTEXITCODE -ne 0) { throw "编译失败（csc 退出码 $LASTEXITCODE）" }
+}
+finally {
+    Remove-Item -LiteralPath $bundlePath -Force -ErrorAction SilentlyContinue
+}
 $kb = [math]::Round((Get-Item $out).Length / 1KB, 1)
 "OK $out ($kb KB)"

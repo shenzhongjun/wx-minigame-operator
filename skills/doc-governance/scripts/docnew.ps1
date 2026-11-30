@@ -15,11 +15,13 @@ param(
   [string]$Topic,
 
   [string]$Source = '',
-  [string]$Root = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator',
+  # 留空则按脚本位置推导（scripts → doc-governance → skills → 项目根），换机器/换用户名都不用改
+  [string]$Root = '',
   [switch]$Create
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) }
 
 # --- 主题合法性 ---
 if ($Topic -match '[\\/:*?"<>|]') {
