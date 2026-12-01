@@ -55,6 +55,9 @@
 
 - 源码：`src/PetReroll.cs`（C# WinForms，.NET Framework 4.8）
 - 核心脚本：`runtime/` 下三个 ps1，编译时拼接成一个内存资源内嵌进 exe，运行时不释放 `.ps1`
-- 编译：`powershell -File build/build.ps1`，产物在 `build/PetReroll.exe`
+- 编译：`powershell -File build/build.ps1`
+  - `build/PetReroll.exe`：编译原始输出，调试用，随时可删
+  - `dist/PetReroll.exe`：发布成品，编译完自动复制一份过来，发人时从这里拿
+  - 两个目录都不进 git，换机器 clone 源码后跑一次 `build.ps1` 现场编译即可
 - 自动启动参数：`--auto` 打开后自动点开始；`--attr fire` 指定目标属性（`fire/light/ice/dark`）；`--seg 60` 临时把每段时长改成 60 秒（仅测试用，不写默认 900 秒）
 - 实机验证省料：脚本支持 `-AlwaysReset`（命中也不保留，每轮都走重置链，仅调试用）

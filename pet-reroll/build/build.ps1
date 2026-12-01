@@ -75,3 +75,9 @@ finally {
 }
 $kb = [math]::Round((Get-Item $out).Length / 1KB, 1)
 "OK $out ($kb KB)"
+
+# 发布成品另存一份到 dist/（dist 已被 .gitignore 忽略，只留本地）
+$rel = Join-Path $root 'dist\PetReroll.exe'
+New-Item -ItemType Directory -Path (Split-Path -Parent $rel) -Force | Out-Null
+Copy-Item -LiteralPath $out -Destination $rel -Force
+"发布成品：$rel"

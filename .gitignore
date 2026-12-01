@@ -28,6 +28,9 @@ Desktop.ini
 # Windows 快捷方式（绝对路径，不入库）
 *.lnk
 
-# pet-reroll 构建产物
+# pet-reroll 产物（都不入库，换机器 clone 源码后跑 build/build.ps1 现场编译）
+#   build/：本地编译原始输出，调试用，随时可删
+#   dist/ ：发布成品，build.ps1 编译完自动复制一份过来，发人时从这里拿
 pet-reroll/build/*.exe
 pet-reroll/build/*.png
+pet-reroll/dist/
