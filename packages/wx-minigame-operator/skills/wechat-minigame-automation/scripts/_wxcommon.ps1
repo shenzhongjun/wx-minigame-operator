@@ -221,7 +221,8 @@ function Test-WxMinClientW([int]$clientW) {
 #   · 已达标：只多一次 GetClientRect，约 10ms
 #   · 不符：先还原（最小化/最大化状态改不了尺寸）→ 按 chrome 差值 SetWindowPos → 等 800ms 回读
 #   · 回读差超容差就重试，共 2 次；仍不符返回 Ok=$false（禁止带错尺寸继续点）
-# 只动窗口尺寸与位置，不动 Z 序（SWP_NOZORDER），不抢前台。
+# 只动窗口尺寸与位置：带 SWP_NOZORDER(0x0004) 不改 Z 序、带 SWP_NOACTIVATE(0x0010) 不激活窗口
+#   （缺 NOACTIVATE 时 SetWindowPos 会顺带把目标窗口激活，抢走操作员当前焦点，2026-12-08 修）。
 # -Img 离线验图路径不调用本函数（没有实时窗口）。
 function Confirm-WxDesignSize {
     param([int]$Pid2 = 0, [int]$Tolerance = 2, [int]$WaitMs = 800, [int]$MaxAttempts = 2)
@@ -243,7 +244,7 @@ function Confirm-WxDesignSize {
         [WXCommon]::GetWindowRect($h, [ref]$wr) | Out-Null
         $chromeW = ($wr.R - $wr.L) - $geo.W
         $chromeH = ($wr.B - $wr.T) - $geo.H
-        $null = [WXCommon]::SetWindowPos($h, [IntPtr]::Zero, $wr.L, $wr.T, $WX_DESIGN_W + $chromeW, $WX_DESIGN_H + $chromeH, 0x0004)
+        $null = [WXCommon]::SetWindowPos($h, [IntPtr]::Zero, $wr.L, $wr.T, $WX_DESIGN_W + $chromeW, $WX_DESIGN_H + $chromeH, 0x0014)  # SWP_NOZORDER|SWP_NOACTIVATE
         Start-Sleep -Milliseconds $WaitMs
         $geo2 = Get-ClientGeometry $h
         if ([math]::Abs($geo2.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geo2.H - $WX_DESIGN_H) -le $Tolerance) {

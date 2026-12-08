@@ -23,7 +23,7 @@ $required = @(
 
 $missing = @()
 Write-Host '=== wxpreflight 开局预检 ==='
-Write-Host '坐标系：设计坐标 1138x708（含 55px 内嵌标题栏，画布 1138x653）；运行时 S=min(W/1138,(H-55)/653) 等比换算（coords 文档数字可直接使用）'
+Write-Host '坐标体系：设计坐标 1138x708（含 55px 内嵌标题栏，画布 1138x653）；运行只按设计尺寸，窗口尺寸由本预检自动对齐（下方「运行尺寸强制对齐」段），不对齐即禁开工'
 foreach ($f in $required) {
   $p = Join-Path $base $f
   if (Test-Path -LiteralPath $p) {
