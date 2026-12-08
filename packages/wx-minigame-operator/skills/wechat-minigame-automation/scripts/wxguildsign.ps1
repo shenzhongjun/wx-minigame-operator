@@ -86,6 +86,8 @@ if ($Img -ne '') {
 
 $hwnd = Find-GameWindow -Pid2 $Pid2
 if ($hwnd -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }
+# 运行尺寸强制对齐（2026-12-08 定版）：客户区不是设计尺寸 1138x708 就自动调回，调不回来停手（exit 7）
+if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 [WXCommon]::SetForegroundWindow($hwnd) | Out-Null
 Start-Sleep -Milliseconds 400
 if (-not (Confirm-WxForeground $hwnd)) { "ERR: game not foreground (拉回重试后仍不在前台)，拒绝导航"; exit 7 }

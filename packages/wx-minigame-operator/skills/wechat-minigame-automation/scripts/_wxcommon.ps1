@@ -120,7 +120,8 @@ function Find-GameWindow {
 #     screen_y = 180 + 55 + (179-55)*1.043 = 180+55+129 = 364；
 #     反向 364 → 55 + (364-180-55)/1.043 = 55 + 124 = 179 ✓ 闭环。
 #   **运行时/标定一律调 ConvertTo-ScreenPoint / ConvertFrom-ScreenPoint，严禁手算**（铁律）。
-# 基准 1138x708 时 S=1，与旧全客户区模型重合，已验证坐标零失效。任意窗口尺寸（含非等比/缩小窗）可换算。
+# 基准 1138x708 时 S=1，与旧全客户区模型重合，已验证坐标零失效。换算公式对其它尺寸也算得出，
+# 但 2026-12-08 起运行只按设计尺寸 1138x708，其它尺寸不再作为运行/验收口径。
 # ⚠️ 三种抓图的坐标语义（混淆高发点，2026-10-27 23:0x 用户令固化）：
 #   wxshot（无 -Raw）→ 1138x708 设计位图，量出来的坐标=设计坐标，直接对照 coords.md；
 #   wxshot -Raw     → 仅画布实时尺寸（无标题栏），量出的 y 是画布相对值，design_y = 55 + y/S；
@@ -135,11 +136,11 @@ function Get-ClientGeometry {
     $sy = ($H - $ch) / ($WX_DESIGN_H - $ch)
     $s = [math]::Min($sx, $sy)
     # ═══ 本函数**不做任何尺寸断言**（2026-11-01 22:3x 用户定版：S 上下界 + -Exact 全删）═══
-    # 用户口径：**只要客户区宽 ≥1000，任意尺寸都能跑**。几何层把画布等比缩放归一化到设计基准，
-    #   抓图与坐标换算都与窗口尺寸无关——尺寸本身从来不是故障，本函数只管算，不管停。
-    # 唯一真正会瞎的边界是「宽 <1000」（2026-11-08 20:0x 从 800 抬上来：小窗缩放丢像素、
-    #   容差匹配余量不足，且 1000 以下窗口实际操作价值为零），由 Test-WxMinClientW
-    #   在探针/点击/OCR/弹窗各入口拦，返回 ExitCode 7，不归本函数管。
+    # 2026-12-08 用户口径变更：**运行只按设计尺寸 1138x708**，不再支持窗口缩放；本函数与换算函数
+    #   保留，只作历史兼容、不再维护，原口径「只要客户区宽 ≥1000，任意尺寸都能跑」作废。
+    # 代码行为不变：本函数仍不做尺寸断言、仍按实时几何等比换算；唯一守卫是 Test-WxMinClientW
+    #   的「宽 <1000 → ExitCode 7」（2026-11-08 由 800 抬高），属历史兜底，不代表支持 1000 以上任意尺寸。
+    # 尺寸对不对是开工前的事：运行前把窗口调回 1138x708，别靠换算去凑非设计尺寸。
     # 删掉的两条（别再捡回来）：
     #   · -Exact：要求客户区精确等于 1138x708，**全项目零调用者**的死开关。
     #   · S ∈ [0.40, 2.0]：下界够不着（宽 1000 时 S≈0.879，要掉到 0.40 需宽 455，早被 1000 线拦）；
@@ -200,16 +201,66 @@ function Confirm-WxForeground([IntPtr]$h, [string]$label = 'game') {
 }
 
 # ---- 最小窗口宽度守卫：客户区宽 < 1000 判失败（exit 7 由调用方定）。
-#      2026-11-08 20:0x 用户令从 800 抬到 1000。理由（两条，别再往下调）：
-#      ① 800~999 这档缩放 S=0.70~0.88，画面要丢 140~350 列像素再插值放大，
-#         按钮笔画错位**非均匀**、1px 容差只能兜一部分，实测余量被压到 0.05 以内；
-#      ② 实际操作价值为零——客户区 1000 宽以下看不清关卡名，没人会在那种窗口里刷本。
-#      历史：2026-10-27 定 800 时的依据是 S≈0.609 (693x460) 实测 town/charsel OCR 全读空。
+#      2026-12-08 起这是**历史兜底**：运行只按设计尺寸 1138x708（见 run-environment-pitfalls.md §4），
+#      不再承诺其它尺寸；保留原值不改。旧理由（别再往下调）：
+#      ① 800~999 这档缩放丢像素、1px 容差余量被压到 0.05 以内；
+#      ② 1000 宽以下看不清关卡名，无操作价值。
+#      历史：2026-10-27 定 800；2026-11-08 抬到 1000。
 #      wxocr -Img 离线路径不受此限（不涉实时窗口）。----
 $WX_MIN_CLIENT_W = 1000
 function Test-WxMinClientW([int]$clientW) {
     if ($clientW -lt $WX_MIN_CLIENT_W) {
         Write-Host "WARN: client width $clientW < $WX_MIN_CLIENT_W（小窗缩放余量不足，用户定版停机线）"
+        return $false
+    }
+    return $true
+}
+
+# ---- 运行尺寸强制对齐（2026-12-08 用户定版：只按设计尺寸 1138x708 运行）----
+# 任务入口统一调用 Assert-WxDesignSize：客户区不是设计尺寸就自动调回，调不回来由调用方 exit 7。
+#   · 已达标：只多一次 GetClientRect，约 10ms
+#   · 不符：先还原（最小化/最大化状态改不了尺寸）→ 按 chrome 差值 SetWindowPos → 等 800ms 回读
+#   · 回读差超容差就重试，共 2 次；仍不符返回 Ok=$false（禁止带错尺寸继续点）
+# 只动窗口尺寸与位置，不动 Z 序（SWP_NOZORDER），不抢前台。
+# -Img 离线验图路径不调用本函数（没有实时窗口）。
+function Confirm-WxDesignSize {
+    param([int]$Pid2 = 0, [int]$Tolerance = 2, [int]$WaitMs = 800, [int]$MaxAttempts = 2)
+    $h = Find-GameWindow -Pid2 $Pid2
+    if ($h -eq [IntPtr]::Zero) {
+        return [pscustomobject]@{ Ok = $false; Action = 'NOWINDOW'; W = 0; H = 0; Attempts = 0; Message = 'window not found' }
+    }
+    $geo = Get-ClientGeometry $h
+    if ([math]::Abs($geo.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geo.H - $WX_DESIGN_H) -le $Tolerance) {
+        return [pscustomobject]@{ Ok = $true; Action = 'OK'; W = $geo.W; H = $geo.H; Attempts = 0; Message = "client=$($geo.W)x$($geo.H)" }
+    }
+    $before = "$($geo.W)x$($geo.H)"
+    $geo2 = $geo
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        if ([WXCommon]::IsIconic($h)) { [WXCommon]::ShowWindow($h, 9) | Out-Null; Start-Sleep -Milliseconds 300 }
+        if ([WXCommon]::IsZoomed($h)) { [WXCommon]::ShowWindow($h, 9) | Out-Null; Start-Sleep -Milliseconds 300 }
+        $geo = Get-ClientGeometry $h
+        $wr = New-Object WXCommon+RECT
+        [WXCommon]::GetWindowRect($h, [ref]$wr) | Out-Null
+        $chromeW = ($wr.R - $wr.L) - $geo.W
+        $chromeH = ($wr.B - $wr.T) - $geo.H
+        $null = [WXCommon]::SetWindowPos($h, [IntPtr]::Zero, $wr.L, $wr.T, $WX_DESIGN_W + $chromeW, $WX_DESIGN_H + $chromeH, 0x0004)
+        Start-Sleep -Milliseconds $WaitMs
+        $geo2 = Get-ClientGeometry $h
+        if ([math]::Abs($geo2.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geo2.H - $WX_DESIGN_H) -le $Tolerance) {
+            Write-Host "FIX: 客户区 $before -> $($geo2.W)x$($geo2.H)（第 $attempt 次，目标 $($WX_DESIGN_W)x$($WX_DESIGN_H)）"
+            return [pscustomobject]@{ Ok = $true; Action = 'RESIZED'; W = $geo2.W; H = $geo2.H; Attempts = $attempt; Message = "client=$($geo2.W)x$($geo2.H)" }
+        }
+    }
+    return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; W = $geo2.W; H = $geo2.H; Attempts = $MaxAttempts; Message = "client=$($geo2.W)x$($geo2.H) 与设计 $($WX_DESIGN_W)x$($WX_DESIGN_H) 不符（已尝试 $MaxAttempts 次）" }
+}
+
+# 一行式入口：找不到窗口只告警（交给脚本原有窗口检查），尺寸对不齐返回 $false（调用方 exit 7）。
+function Assert-WxDesignSize {
+    param([int]$Pid2 = 0)
+    $fit = Confirm-WxDesignSize -Pid2 $Pid2
+    if ($fit.Action -eq 'NOWINDOW') { Write-Host 'WARN: 窗口未找到，跳过尺寸对齐'; return $true }
+    if (-not $fit.Ok) {
+        Write-Host "ERR: 窗口尺寸无法对齐设计尺寸（$($fit.Message)）"
         return $false
     }
     return $true

@@ -26,6 +26,8 @@ $scripts = $PSScriptRoot
 . (Join-Path $PSScriptRoot '_wxcommon.ps1')
 . (Join-Path $PSScriptRoot '_wxcore.ps1')
 . (Join-Path $PSScriptRoot '_wxflow.ps1')
+# 运行尺寸强制对齐（2026-12-08 定版）：客户区不是设计尺寸 1138x708 就自动调回，调不回来停手（exit 7）
+if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 # -RetryAttempts（2026-11-01 新增，默认 1）：段2「点再来一次」的内部重试次数。默认只点 1 次，
 #   失败 exit 2 交编排层按 §七 重试（重试权归编排层，避免内部×外部次数相乘误触）。
 # -AutoRetry（2026-10-25 新增）：每轮点击前自动扫描结算暗红按钮位置（复用 wxfarm 扫描带算法），

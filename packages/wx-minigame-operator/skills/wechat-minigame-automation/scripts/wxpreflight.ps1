@@ -70,6 +70,20 @@ if ($canvasJoined -match 'window not found') {
   Write-Host "[WARN] wxcanvas 输出异常，chrome 未定（首行：$($canvasJoined.Split("`n")[0]))"
 }
 
+Write-Host ''
+Write-Host '--- 运行尺寸强制对齐（设计尺寸 1138x708）---'
+. (Join-Path $base 'scripts\_wxcommon.ps1')
+$fitSize = Confirm-WxDesignSize -Pid2 0
+if ($fitSize.Action -eq 'NOWINDOW') {
+  Write-Host '[SKIP] 游戏窗口未开，跳过尺寸对齐（开窗后必须补跑预检）'
+} elseif ($fitSize.Ok) {
+  $sizeTag = if ($fitSize.Action -eq 'RESIZED') { '[FIX ]' } else { '[OK  ]' }
+  Write-Host "$sizeTag 客户区 $($fitSize.W)x$($fitSize.H)（设计 $($WX_DESIGN_W)x$($WX_DESIGN_H)）"
+} else {
+  Write-Host "[FAIL] $($fitSize.Message)，禁止开工" -ForegroundColor Red
+  exit 1
+}
+
 if ($missing.Count -gt 0) {
   Write-Host "预检失败：缺失 $($missing.Count) 个文件，禁止开工：" -ForegroundColor Red
   $missing | ForEach-Object { Write-Host "  - $_" }

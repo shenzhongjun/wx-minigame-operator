@@ -55,7 +55,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 ## 2. 验证红线
 
 详见 `references/verify.md`。只跑改动影响范围内的最小样本；`-Debug` 只在标定时用；没实测就写「未实测」，不猜数。
-OCR 判据的实机验收固定跑四档客户区：**1000×624 / 1138×708 / 1252×779 / 1400×871**（`skills/wx-dev/scripts/wxresize.ps1 -ClientW/-ClientH` 逐档切，跑完复位 1138×708）。
+OCR 判据的实机验收固定在客户区 **1138×708** 一档（2026-12-08 用户定版：只按设计尺寸运行，不再跑多档尺寸）。跑前用 `skills/wx-dev/scripts/wxresize.ps1` 复位到设计尺寸（不带参数即 1138×708）。
 
 ## 3. 红线
 

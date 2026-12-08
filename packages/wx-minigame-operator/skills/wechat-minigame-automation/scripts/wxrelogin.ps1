@@ -30,6 +30,8 @@ function TS { if ($Perf) { return " t=$([int]((Get-Date) - $T0).TotalSeconds)s" 
 #   ⚠ 新增依赖文件后必须回来检查每条链路的 dot-source 清单——Parser 查不出「函数未定义」，
 #   自加载三件套的冒烟件也查不出，只有真实跑链路才暴露（2026-11-01 15:21 实机踩到）。
 . (Join-Path $PSScriptRoot '_wxflow.ps1')
+# 运行尺寸强制对齐（2026-12-08 定版）：客户区不是设计尺寸 1138x708 就自动调回，调不回来停手（exit 7）
+if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 
 function Invoke-Sub([string]$script, [string[]]$argList) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()

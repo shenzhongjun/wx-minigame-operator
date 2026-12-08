@@ -9,12 +9,15 @@
 #     正常模式无说明框≈0。旧「tab下划线
 #     金≥50」判据作废——细金线在 S≈1.035 缩放下亚像素化，实测金=2 误报失败，2026-10-27 用户裁定）
 # 2026-10-28：A/B/C 阈值统一 × S²（实时几何重算）——像素计数随画面等比缩放按面积衰减，
-#   固定阈值在 860 小窗误报（阈值随几何缩放重算）；S 由 Test-WxMinClientW 守卫（宽<1000 停，2026-11-08 由 800 抬上来）。
+#   固定阈值在 860 小窗误报（阈值随几何缩放重算）；S 由 Test-WxMinClientW 守卫（宽<1000 停，属历史兜底）；
+#   2026-12-08 起运行只按设计尺寸 1138x708，不再支持窗口缩放。
 # 出战后自动战斗由调用方 wxclick auto / wxgrind 负责
 . (Join-Path $PSScriptRoot '_wxcommon.ps1')
 
 $hwnd = Find-GameWindow -Pid2 $Pid2
 if ($hwnd -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }
+# 运行尺寸强制对齐（2026-12-08 定版）：客户区不是设计尺寸 1138x708 就自动调回，调不回来停手（exit 7）
+if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 [WXCommon]::SetForegroundWindow($hwnd) | Out-Null
 Start-Sleep -Milliseconds 400
 # 前台守卫（2026-10-27 16:5x 用户定版）：不在前台→log 留痕+拉回，重试 2 次仍失败才 STOP

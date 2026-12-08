@@ -26,6 +26,7 @@
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |
+| 运行尺寸   | **只按设计尺寸 1138×708**（2026-12-08 用户定版：入口自动对齐，调不回来停手；等比换算代码保留但不维护） |
 | 判定体系   | 页面身份/自动战斗 = OCR 单判据；战斗/结算 = 像素探针；**弹窗 = wxpopup 表驱动单出口**（probe 只给 GOLD_DIALOG 粗信号）；模板匹配仅存诊断与结算门控                                                    |
 
 ---

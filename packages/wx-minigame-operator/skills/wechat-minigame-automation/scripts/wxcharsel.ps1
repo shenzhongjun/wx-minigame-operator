@@ -19,6 +19,8 @@ $scripts = $PSScriptRoot
 # 同进程模块库（2026-10-31 晚）：OCR 引擎在进程内缓存，本脚本 4 次 OCR 从各约 3s 降到首次 1s + 后续 0.25s。
 . (Join-Path $scripts '_wxcommon.ps1')
 . (Join-Path $scripts '_wxcore.ps1')
+# 运行尺寸强制对齐（2026-12-08 定版）：客户区不是设计尺寸 1138x708 就自动调回，调不回来停手（exit 7）
+if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 $T0 = Get-Date
 function TS { if ($Perf) { return " t=$([int]((Get-Date) - $T0).TotalSeconds)s" } return "" }
 
