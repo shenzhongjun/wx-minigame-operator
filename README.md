@@ -2,7 +2,7 @@
 
 > 本文件只做导航，不放规则。规则各自只有一份：文档类在 `skills/doc-governance`，代码与发版在 `skills/wx-dev`，审查在 `skills/wx-review`。
 > 项目根：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`；项目内路径一律相对项目根书写。
-> 当前主包：**v1.3.0**；最新当前状态以 `开发文档/开发文档-wx-minigame-operator.md`（主档）§1.3、版本事实以 `开发文档/历史/版本详录.md` 为准。
+> 当前主包：**v1.4.0**；最新当前状态以 `开发文档/开发文档-wx-minigame-operator.md`（主档）§1.3、版本事实以 `开发文档/历史/版本详录.md` 为准。
 
 ## 包内 / 包外
 

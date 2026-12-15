@@ -42,7 +42,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 1. **坐标一律是设计坐标（基准 1138×708）**，数值全在 `coords.md`，换算一律调函数、严禁手算。
 2. **自动战斗唯一入口是 `wxautoensure.ps1`**：读左上角按钮文字，`自动战斗`=还没开（点开并重读验证），`取消自动`=已开（别碰），读不出多半是转场黑屏（继续轮询）。**ON 优先：已开的绝不点关。** 超时或点击超 3 次 → FAIL，截图人工核对；`wxclick auto/autonow` 内部委托它，FAIL 时整体 `exit 3`。
 3. 「开启冥渊」点击后必须确认按钮文字已变「冥渊模式」。
-4. **重登/重开后选中的角色重置为第 1 个**；同会话再进选角页则停在上次角色所在屏。选中态 OCR 判不了——选卡一律走 `wxcharsel` 幂等双击。
+4. **重登/重开后选中的角色重置为第 1 个**；同会话再进选角页则停在上次角色所在屏。**角色名和槽位的对应关系会变，选角前必须人工看截图确认目标卡在哪一屏，不确认不许点。**选中态 OCR 判不了——选卡一律走 `wxcharsel` 幂等双击。
 5. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（已授权）。
 
 ## 运行环境
@@ -105,7 +105,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxprobe.ps1` | 状态探针 | `-Pid2 -Debug` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
 | `wxrelogin.ps1` | **重登链（登录唯一入口）**：礼包先清场 → 金弹窗分类处置 → server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 确认主城 | `-Char -TownTimeoutSec -AssumeGold` |
-| `wxcharsel.ps1` | **选角专职**：自适应进选角页 → 判屏 → 幂等双击目标卡；`-StartGame` 进游戏并确认主城 | `-Char 1..6 -StartGame` |
+| `wxcharsel.ps1` | **选角专职**：自适应进选角页 → 幂等双击目标卡（不判屏；重登场景按机制自动翻页，其余场景人工确认屏幕后加 `-NoFlip`）；`-StartGame` 进游戏并确认主城 | `-Char 1..7 [-NoFlip] -StartGame` |
 | `wxclaim.ps1` | 商城领奖链（**禁盲跑**） | `-Pid2` |
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回；起终点都走 `Test-WxTownPage`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign -Img` |
 | `wxpopup.ps1` | 弹窗分类器（OCR 关键字分类，主体在 `_wxcore.Invoke-WxPopup`） | `-Pid2 -Img` |

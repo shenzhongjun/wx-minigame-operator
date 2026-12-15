@@ -1,14 +1,14 @@
-﻿param([int]$Char = 0, [int]$Pid2 = 0, [switch]$StartGame, [switch]$Perf, [switch]$SkipGuard)
+﻿param([int]$Char = 0, [int]$Pid2 = 0, [switch]$StartGame, [switch]$Perf, [switch]$SkipGuard, [switch]$NoFlip)
 # 选角专职脚本（2026-10-27 用户定版拆分；2026-10-31 晚重构等待策略）
 # 流程：状态守卫 → 起始态自适应进选角页（主城点「选角」/已在选角页直进，其余 STOP）
-#       → scr1w/scr2w 判屏 → 按需切屏 (139,536)/(138,180) 复核 → 幂等双击目标卡
+#       → 按重登机制翻页（不判屏）→ 幂等双击目标卡
 #       → -StartGame 时点开始游戏(1018,634) 并 town OCR 终态确认；默认停在选角页
 # 卡表（唯一权威，坐标语言 1138x708）：
 #   1(138,342) 2(421,342) 3(704,340) 4(987,340)   第一屏
 #   5(138,370) 6(421,370) 7(704,370)               第二屏（行 y=370，比第一屏低 28px）
-#   8(987,370) 未创建=锁槽，点了会弹「创建角色」弹窗 → 暂不开放（建号后加表项并同步 coords 红线）
 #   ⚠️ (139,536)=翻页按钮≠卡5（2026-10-27 定论，旧档案「直点选5/6」已证伪，见 coords.md）
-# 判据：选角页=wxocr charsel；屏号=scr1w/scr2w（kw+kw2 合并任意3字命中）；主城=wxocr town。
+# 判据：选角页=wxocr charsel；主城=wxocr town。屏号不由脚本判定：重登后必停第一屏；
+#   同会话中途进选角页时屏幕不定，必须人工确认后用 -NoFlip 跳过自动翻页。
 # OCR 判不了选中态（金框描边）——选卡靠幂等双击（用户定版，勿再提选中态验证）。
 # 前台/最小窗口守卫由 wxclick/wxocr 内置（Confirm-WxForeground / Test-WxMinClientW）。
 # ⚠️ 等待策略（2026-10-31 晚，用户现场观察驱动）：点击后只等 400~600ms 让点击生效，随后一律
@@ -24,9 +24,8 @@ if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { exit 7 }
 $T0 = Get-Date
 function TS { if ($Perf) { return " t=$([int]((Get-Date) - $T0).TotalSeconds)s" } return "" }
 
-if ($Char -lt 1 -or $Char -gt 7) { "ERR: Char must be 1-7（8 号槽未创建，开放前会点出创建角色弹窗）"; exit 1 }
+if ($Char -lt 1 -or $Char -gt 7) { "ERR: Char must be 1-7"; exit 1 }
 $card = @{ 1 = "138:342"; 2 = "421:342"; 3 = "704:340"; 4 = "987:340"; 5 = "138:370"; 6 = "421:370"; 7 = "704:370" }
-$targetScreen = if ($Char -le 4) { 1 } else { 2 }
 
 function Invoke-Click([string]$steps) {
     # 同进程调用（原为 wxclick.ps1 子进程）：省掉每次约 1.3s 进程启动。日志走 Write-Host，不污染返回值。
@@ -40,22 +39,6 @@ function Test-OcrTask([string]$task) {
     if ($o.Err) { return $false }
     return [bool]$o.Hit
 }
-# 屏号判定。$prefer 指定先测哪一屏——切屏后目标已知，先测目标可省掉一次必然 MISS 的 OCR（约 1.5s）。
-function Get-ScreenNo([int]$prefer = 0) {
-    if ($prefer -eq 2) {
-        if (Test-OcrTask "scr2w") { return 2 }
-        if (Test-OcrTask "scr1w") { return 1 }
-        return 0
-    }
-    if ($prefer -eq 1) {
-        if (Test-OcrTask "scr1w") { return 1 }
-        if (Test-OcrTask "scr2w") { return 2 }
-        return 0
-    }
-    if (Test-OcrTask "scr1w") { return 1 }
-    if (Test-OcrTask "scr2w") { return 2 }
-    return 0
-}
 function Enter-Charsel {
     # 点选角 (196,179) -> 轮询 charsel OCR，命中即走（原为点后硬等 3s 再判）
     for ($a = 1; $a -le 3; $a++) {
@@ -65,19 +48,6 @@ function Enter-Charsel {
             if (Test-OcrTask "charsel") { Write-Host "enter-charsel attempt=$a HIT$(TS)"; return $true }
         }
         Write-Host "enter-charsel attempt=$a MISS, retry$(TS)"
-    }
-    return $false
-}
-function Switch-Screen([int]$need) {
-    $task = if ($need -eq 2) { "scr2w" } else { "scr1w" }
-    for ($a = 1; $a -le 3; $a++) {
-        if ($need -eq 2) { $null = Invoke-Click "139:536:400" }   # 切第二屏
-        else { $null = Invoke-Click "138:180:400" }               # 回第一屏
-        # 轮询目标屏：翻页动画约 0.5s，OCR 本身约 1.5s/轮，天然覆盖动画时间，不再硬等 900ms
-        $deadline = (Get-Date).AddSeconds(6)
-        while ((Get-Date) -lt $deadline) {
-            if (Test-OcrTask $task) { Write-Host "switch->scr$need attempt=$a ocr=HIT$(TS)"; return $true }
-        }
     }
     return $false
 }
@@ -107,12 +77,11 @@ if ($SkipGuard) {
     "charsel confirmed$(TS)"
 }
 
-# ---- 判屏 + 切屏（选角页进入时停在「上次选中角色所在屏」，实证机制 2026-10-27）----
-$cur = Get-ScreenNo
-"current screen=$cur target=scr$targetScreen$(TS)"
-if ($cur -eq 0) { "STOP: scr1w/scr2w 均未命中（屏号判定失败），截图人工核对"; exit 9 }
-if ($cur -ne $targetScreen) {
-    if (-not (Switch-Screen $targetScreen)) { "STOP: 切屏 3 次复核未中(target=scr$targetScreen)"; exit 9 }
+# ---- 翻页（不判屏）：重登/重开后必停第一屏（游戏机制，见 game-mechanics.md）。
+#      目标 5 号及以后默认点一次翻页；-NoFlip 表示调用方已人工确认并翻好屏，脚本只点卡 ----
+if (-not $NoFlip -and $Char -ge 5) {
+    Invoke-Click "139:536:600"
+    "flip to screen2 (mechanism-based, no ocr)$(TS)"
 }
 
 # ---- 幂等双击选卡（无选中态回读——用户定版）----

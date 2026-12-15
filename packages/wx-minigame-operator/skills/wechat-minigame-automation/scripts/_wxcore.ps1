@@ -600,8 +600,6 @@ $script:WxOcrAvailable = $null
 $script:WxOcrTasks = @{
     autobtn = @{ x0 = 175; y0 = 158; x1 = 275; y1 = 195; kind = 'auto'; f = 12 }
     charsel = @{ x0 = 0; y0 = 56; x1 = 200; y1 = 115; kind = 'kw'; kw = '选择角色' }
-    scr1w = @{ x0 = 36; y0 = 130; x1 = 215; y1 = 204; kind = 'kw'; kw = '早睡早起身体好'; minhit = 3; kw2 = '圣骑士' }
-    scr2w = @{ x0 = 36; y0 = 234; x1 = 215; y1 = 290; kind = 'kw'; kw = '豁达自在乐逍遥'; minhit = 3; kw2 = '重装机兵' }
     town = @{ x0 = 140; y0 = 150; x1 = 270; y1 = 205; kind = 'kw'; kw = '选角'; minhit = 2; retry = 2 }
     server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
     # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。

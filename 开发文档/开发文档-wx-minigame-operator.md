@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.3.0**（2026-11-21）：新增洗宠物脚本 `wxpet.ps1` 与点空白关弹窗脚本 `wxblankclose.ps1`；`_wxcore` 新增邀请函弹窗/空白关闭/宠物升星等 OCR 判据与 `must` 关键字，删掉探针 `CHARSEL`/`WORLD_MAP` 兜底；五个开发工具脚本从包内迁到 `skills/wx-dev`。老用法不变。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.4.0**（2026-12-16）：包内文档不再写角色名、职业、等级和槽位归属，角色卡只留坐标；选角脚本删掉 OCR 判屏（scr1w/scr2w），改为重登后按机制翻页，新增 `-NoFlip` 由人工确认屏位。旧调用兼容。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
