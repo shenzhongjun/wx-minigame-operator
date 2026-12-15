@@ -1,9 +1,15 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$Unlimited)
+
+$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src\PetReroll.cs'
 $ico = Join-Path $root 'src\PetReroll.ico'
-$out = Join-Path $root 'build\PetReroll.exe'
+# -Unlimited：编译内部无限版，跳过免费次数/许可校验，产物另起名，不覆盖对外发布的 PetReroll.exe
+$exeName = if ($Unlimited) { 'PetReroll-unlimited.exe' } else { 'PetReroll.exe' }
+$out = Join-Path $root ("build\" + $exeName)
+$defs = @()
+if ($Unlimited) { $defs += '/define:UNLIMITED' }
 $rt = Join-Path $root 'runtime'
 
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -66,7 +72,7 @@ try {
 
     & $csc /nologo /target:winexe /optimize+ /win32icon:$ico /out:$out `
         /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-        @res $src
+        @defs @res $src
 
     if ($LASTEXITCODE -ne 0) { throw "编译失败（csc 退出码 $LASTEXITCODE）" }
 }
@@ -77,7 +83,7 @@ $kb = [math]::Round((Get-Item $out).Length / 1KB, 1)
 "OK $out ($kb KB)"
 
 # 发布成品另存一份到 dist/（dist 已被 .gitignore 忽略，只留本地）
-$rel = Join-Path $root 'dist\PetReroll.exe'
+$rel = Join-Path $root ("dist\" + $exeName)
 New-Item -ItemType Directory -Path (Split-Path -Parent $rel) -Force | Out-Null
 Copy-Item -LiteralPath $out -Destination $rel -Force
 "发布成品：$rel"

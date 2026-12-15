@@ -44,7 +44,7 @@ namespace PetReroll
             {
                 int v;
                 if (args[i] == "--seg" && int.TryParse(args[i + 1], out v) && v > 0) MainForm.segmentOverride = v;
-                if (args[i] == "--attr") MainForm.defaultAttr = args[i + 1];
+                if (args[i] == "--attr") { MainForm.defaultAttr = args[i + 1]; MainForm.attrGiven = true; }
                 if (args[i] == "--demo-success" && int.TryParse(args[i + 1], out v) && v > 0) MainForm.demoSuccess = v;
             }
             if (auto) form.Shown += (s, e) => form.AutoStart();
@@ -212,6 +212,8 @@ namespace PetReroll
         internal static int segmentOverride = 0;
         // 目标属性：默认火（用户 2026-11-22 定）；进程参数用 ASCII 键，界面显示中文
         internal static string defaultAttr = "fire";
+        // 命令行是否显式给了 --attr；没给时界面按 state.json 上次的目标属性选，接着上次接着洗
+        internal static bool attrGiven = false;
         // --auto 启动时跳过开始前确认弹窗
         internal static bool autoMode = false;
         static readonly string[] AttrKeys = { "fire", "light", "ice", "dark" };
@@ -307,7 +309,9 @@ namespace PetReroll
                 ForeColor = Color.White
             };
             cboAttr.Items.AddRange(new object[] { "火属性", "光属性", "冰属性", "暗属性" });
-            cboAttr.SelectedIndex = Math.Max(0, Array.IndexOf(AttrKeys, defaultAttr));
+            int attrIdx = Array.IndexOf(AttrKeys, defaultAttr);
+            if (!attrGiven) { int saved = ReadStateAttrIndex(); if (saved >= 0) attrIdx = saved; }
+            cboAttr.SelectedIndex = Math.Max(0, attrIdx);
             cboAttr.SelectedIndexChanged += (s, e) => RefreshFromState();
 
             lblStatus = new Label
@@ -635,6 +639,10 @@ namespace PetReroll
         // 免费版限制：许可损坏/被改 → 锁定；洗满 3 只 → 提示联系作者。两种都不进入自检、不启动 worker。
         bool CheckLicense()
         {
+#if UNLIMITED
+            // 内部无限版：不做免费次数与许可校验，直接放行
+            return true;
+#else
             if (License.Locked)
             {
                 MessageBox.Show(this,
@@ -652,6 +660,7 @@ namespace PetReroll
                 return false;
             }
             return true;
+#endif
         }
 
         void StartFlow()
@@ -766,8 +775,14 @@ namespace PetReroll
                 // 成功必须计数：即使这一刻用户刚好点了停止，也不能漏记，
                 // 否则「洗成瞬间点停止/关窗」就能少扣一次。
                 running = false;
+#if UNLIMITED
+                // 无限版不记许可次数
+                string licErr = "";
+                bool licSaved = true;
+#else
                 string licErr;
                 bool licSaved = License.Consume(out licErr);
+#endif
                 if (IsDisposed || Disposing) return;
                 SetRunningUi(false);
                 lblStatus.Text = "完成：已洗成" + SelectedAttrName + "属性";
@@ -850,6 +865,19 @@ namespace PetReroll
                 return;
             }
             AppendLog(line);
+        }
+
+        // 从 state.json 读上次的目标属性，界面启动时默认选它；读不到就用命令行默认值
+        int ReadStateAttrIndex()
+        {
+            try
+            {
+                string f = Path.Combine(dataDir, "state.json");
+                if (!File.Exists(f)) return -1;
+                var m = Regex.Match(File.ReadAllText(f), "\"attr\":\"(\\w+)\"");
+                return m.Success ? Array.IndexOf(AttrKeys, m.Groups[1].Value) : -1;
+            }
+            catch { return -1; }
         }
 
         void RefreshFromState()
@@ -943,7 +971,7 @@ namespace PetReroll
             else if (pct > 10) phrase = "非洲人，";
             else if (pct > 3) phrase = "非酋，";
             else phrase = "拉完了！";
-            lblResult.Text = phrase + "\r\n洗炼速度超越" + pct + "%人。";
+            lblResult.Text = phrase + "\r\n洗炼速度超越" + pct + "%的人。";
             AppendLog("洗炼成功：本次共 " + n + " 轮，洗炼速度超越 " + pct + "% 的人。");
         }
 
