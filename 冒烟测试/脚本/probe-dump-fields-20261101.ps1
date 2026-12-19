@@ -1,10 +1,14 @@
 ﻿# 探针字段 dump（2026-11-01，诊断件，常驻）
-# 用途：对一张截图跑**全量**探针并打印全部计数字段，用来定位"为什么判成了这个状态"。
-#       尤其用于查 SETTLE_PAGE / TOWER_PAGE 这对误判：看 Settle 计数与模板距离 distOn/distOff。
+# 用途：对一张截图跑**全量**探针并打印全部计数字段（Settle/Gold/Stam、模板距离 distOn/distOff 等），
+#       用来定位“为什么判成了这个状态”。
+#       2026-12-19 注：TOWER_PAGE 已删，紫场景战斗/结算现在如实落 UNKNOWN，排查走 settlebtn OCR（见 Invoke-WxSettleProbe）。
 # 用法：powershell -ExecutionPolicy Bypass -File probe-dump-fields-20261101.ps1 -Img <png>
 # 说明：wxprobe.ps1 薄壳只吐 STATE/PAGE 两行，看不到内部计数，所以需要这个。
 param([Parameter(Mandatory = $true)][string]$Img, [switch]$Quick)
-$s = "C:\Users\zhouyijie\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator\skills\wechat-minigame-automation\scripts"
+# 2026-12-19：原硬编码 ~\.workbuddy 货架副本路径，源码改了没发版时会静默拿旧代码 dump；
+#             改为开发目录 packages/ 源码（与 regress-baseline-audit 同款相对定位）。
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$s = Join-Path $root 'packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts'
 . (Join-Path $s '_wxcommon.ps1')
 . (Join-Path $s '_wxcore.ps1')
 
@@ -13,7 +17,7 @@ $r = Invoke-WxProbe -Img $Img -Quick:$Quick
 "State    = $($r.State)"
 "Page     = $($r.Page)"
 "Settle   = $($r.Settle)    (SETTLE 门槛 >=10；全量还要求战斗按钮可见)"
-"Gold     = $($r.Gold)    (GOLD 门槛 >=450；TOWER 兜底要求 <100)"
+"Gold     = $($r.Gold)    (GOLD_DIALOG 门槛 >=450)"
 "Stam     = $($r.Stam)    (STAMINA 门槛 >=60)"
 "Side     = $($r.Side)"
 "DistOn   = $($r.DistOn)"

@@ -3,6 +3,7 @@
 # 用法：默认只列清单不删除；确认后加 -Apply 才真删。
 #   例：powershell -ExecutionPolicy Bypass -File wxshotclean.ps1
 #       powershell -ExecutionPolicy Bypass -File wxshotclean.ps1 -Apply
+# 状态：常驻维护工具（保留规则 2026-11-02 用户定版）；默认只列清单不删除，-Apply 才真删。
 param(
     [int]$Days = 5,
     [switch]$Apply

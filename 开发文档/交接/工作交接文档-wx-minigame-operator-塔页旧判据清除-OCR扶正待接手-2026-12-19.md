@@ -86,7 +86,11 @@
 
 ## 四、其他遗留与陷阱
 
-1. **第三个失效冒烟脚本待用户裁决**：`冒烟测试/脚本/wxsmoke-charsel.ps1`（注意无 `10` 后缀）仍在。它调更老一代 `scr1`/`scr2` 窄条任务（v1.1.7 已删），且硬编码已安装插件目录的绝对路径而非开发目录，现在一跑就停。本会话已删的是 `wxsmoke-charsel10.ps1` / `wxsmoke-charswitch10.ps1`；这个更老的同名件**用户尚未点头，未删**，建议同前例删除。
+1. **冒烟脚本第二轮清理已完成（2026-12-19 晚，commit 见 git log）**：用户裁决“过期的都删、一次性脚本用完就扔，至少要标注”。本轮共删 12 个脚本（删除进了 Git 与回收站，均可恢复），脚本目录只剩 6 个常驻件：
+   - **引用已删判据或硬编码死路径、现在一跑就测旧代码**：`wxsmoke-charsel.ps1`（调 v1.1.7 已删的 scr1/scr2 窄条任务，用户点名删除）、`test-kwhit-unit-2026-10-27.ps1`、`goldguard-click-revive-unit-20261101.ps1`、`guard-smoke-20261101.ps1`、`waitwxstate-unit-20261101.ps1`、`realprobe-waitwxstate-20261101.ps1`、`retry-scan-offline-20261101.ps1`、`grind-v2-全屏胜利结算页循环-2026-11-06.ps1`（后 7 个硬编码 `~/.workbuddy` 货架 marketplaces 旧副本或 `plugins/cache/.../1.1.4` 路径；grind-v2 还写死旧 pid 19420，应急循环能力已被 wxgrind 吸收）。
+   - **作者自述一次性、标定/验收早已完成**：`test-minhit-semantics.ps1`（头注自述“临时单测，用完即删”，且函数是复制进脚本的副本，不测真包）、`pet-blankbox-20261118.ps1`、`pet-popup-latency-20261120.ps1`（洗宠标定件，坐标/提速均已固化）、`wxsmoke-ticketpop-20261115.ps1`（邀请函弹窗两路径各 10 轮的一次性实机验收；**ticketpop 判据本体仍在 `_wxcore.ps1` 任务表与专用函数里**，将来 #34 弹窗分流若需要实机冒烟，从 git 历史取回该脚本改造，不要照着旧结论重写判据）。
+   - **保留的 6 个常驻件**（头注均有状态说明）：`regress-baseline-audit-20261103.ps1`（常驻回归闸；原头注误写“一次性”、“七个 OCR 任务”，已纠正为四任务）、`probe-dump-fields-20261101.ps1`（原硬编码货架路径已改为按 `$PSScriptRoot` 定位开发目录，清掉 TOWER 残留输出文案，实跑主城图 exit 0）、`btn-bbox-20261101.ps1`、`crop-zoom-20261101.ps1`（这两个本来就标了“常驻”）、`btn-offset-survey-20261108.ps1`、`wxshotclean.ps1`。
+   - **未动的相邻资产**：`冒烟测试/日志/` 下 7 份 2026-10 月底老日志（smoke-autoensure10、smoke-backtown3、log-ocr-town 等），对应脚本与 town 判据均已删，是否清理由用户另行裁决；`开发文档/历史`、`开发文档/交接`、`开发文档/实机留痕`、`归档` 中对已删脚本的文字引用属于历史记录，保持原样不改。
 2. **待办 #31 建议关闭但用户未拍板**：#31 原要求修复 `scr1w/scr2w` 选角判屏；v1.4.0（commit `2eeab08`）已定版「选角去 OCR 判屏，按重登机制翻页 + `-NoFlip` 人工确认屏位」，方向已被取代。下一个 AI 可在用户确认后把 #31 标记为「已被 v1.4.0 关闭」，不要继续去重标屏号关键字。
 3. **待办 #33 文案连带**：#33（窗口尺寸自动对齐，待实测）列举的 6 条主链入口里含已删除的 `wxnav-tower`；下次编辑待办时把该入口名摘掉，功能本身（`Confirm-WxDesignSize`/`Assert-WxDesignSize` 与其余主链）不受影响。
 4. **临时脚本可能消失**：`Temp\wrx\wxocrloop.ps1` 在系统临时目录，随时可能被清理；它不是仓库资产，不要在文档或代码里依赖该路径。流程要点已摘进 §三.4。
@@ -108,3 +112,4 @@
 - `devbom.ps1` 包内脚本目录（25 份）与 `regress-baseline-audit-20261103.ps1`、`wxsmoke-charswitch10.ps1`（删除前最后一次校验）均 `[PASS] 零违规`。
 - 离线回归三次输出存档（系统 Temp，可能已清）：`regress-20261219.txt`（删 TOWER 后，七任务含 town/scr 列）、`regress-20261219-v2.txt`（删 town 后，六任务）、`regress-20261219-v3.txt`（删 scr 后，四任务，零 ERR）。三次表 A1 状态逐行相同：3 张主城图均 `TOWN_PAGE`，两张自动战斗图 `AUTO_ON/AUTO_OFF`，三张结算图 `SETTLE_PAGE`（叠金框那张按金像素优先判 `GOLD_DIALOG`，与历史一致），其余 `UNKNOWN/GOLD_DIALOG`。
 - 文档：`run-environment-pitfalls.md` 中「判结算以 -Quick 为准」的旧表述已纠正为 settlebtn 文字判据；`judges.md`、`dungeon-runs.md`、`SKILL.md` 清单与当前脚本目录一致（25 个 ps1，无 wxnav-tower）。
+- 第二轮冒烟脚本清理（同日晚）：删除 12 个过期/一次性脚本后，留存的 6 个 ps1 经 PowerShell Parser 语法扫描全部 `OK`；`probe-dump-fields-20261101.ps1 -Img 测试图片集\回归图片\主城-雪地-20261110.png` 实跑 exit 0，输出 `State=TOWN_PAGE`、`TownTop=3`，证明路径改指开发目录后 dot-source 与字段读取均正常。本轮只动包外资产，`packages/` 内零改动，无需重跑 19 图回归（当日 v3 结果仍有效）。
