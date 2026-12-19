@@ -136,8 +136,7 @@ function Wait-WxState {
         [int]$UnknownDeepN = 10,     # UNKNOWN 连续多少次后做一次全量探针验踢线
         [switch]$NoSleep,            # 测试用：跳过 sleep
         [switch]$AllowRevive,        # 允许守卫点「立即复活」（次数封顶由调用方管）
-        [switch]$OcrJudge,           # 用结算页 OCR 判据（Invoke-WxSettleProbe）替代像素探针，2026-12-17
-        [scriptblock]$Probe = $null  # 测试用：注入探针（签名 { param($quick) -> 状态字符串 }）
+        [scriptblock]$Probe = $null  # 测试用：注入探针（签名 { param($quick) -> 状态字符串 }；也用于 UNKNOWN 深探注入 LOGIN_PAGE）
     )
     # ⚠ 严禁在此处加 .GetNewClosure()（事件23，2026-11-01，v1.1.22 实战炸链）：
     #   GetNewClosure 会把脚本块绑定到一个新的动态模块，命令解析会话状态随之更换，
@@ -150,15 +149,13 @@ function Wait-WxState {
     #   不加闭包时 $Probe / $Pid2 靠作用域链动态解析照常可见；一旦传出函数体外使用，变量会失解析。
     $probeCall = {
         param($q)
+        # $q 仅为测试注入探针保留（注入签名需要）；生产判据 Invoke-WxSettleProbe 不区分 Quick/全量。
         if ($Probe) { return (& $Probe $q) }
-        # -OcrJudge（2026-12-17）：冥渊紫场景像素探针认不出结算帧，改用结算按钮文字判据。
-        #   只换「状态来源」，下面的 GOLD/STAMINA/UNKNOWN 处置分支与状态词表一行不改。
-        if ($OcrJudge) {
-            $r = Invoke-WxSettleProbe -Pid2 $Pid2
-            if ($r.Err) { return "ERR" }
-            return $r.State
-        }
-        $r = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick:$q
+        # 2026-12-19 起唯一状态来源：结算按钮文字 + autobtn OCR 判据（Invoke-WxSettleProbe）。
+        #   历史：2026-12-17 曾以 -OcrJudge 开关灰度替代像素 Invoke-WxProbeHeal；OCR 实机稳定后
+        #   开关与像素分支一并删除（像素探针本体保留在 _wxcore，供 Quick 前置/诊断/离线回归）。
+        #   下面的 GOLD/STAMINA/UNKNOWN 处置分支与状态词表一行不改。
+        $r = Invoke-WxSettleProbe -Pid2 $Pid2
         if ($r.Err) { return "ERR" }
         return $r.State
     }

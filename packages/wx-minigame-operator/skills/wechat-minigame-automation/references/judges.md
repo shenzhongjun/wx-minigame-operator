@@ -54,7 +54,7 @@
 
 **战斗画面由 `wxprobe` 双门判定（齿轮 + 自动按钮，两个都要命中）**，不要凭单一特征猜战斗状态。
 
-**结算页 OCR 兜底（`-Task settlebtn`，2026-12-17）**：读结算按钮文字带 (800,236)-(1016,410)，命中「再来一次」或「返回城镇」= 结算页，读空 = 非结算。只在 `wxprobe` 认不出结算页的场景用（典型：暗之魔域紫场景，探针落 `UNKNOWN`；旧版会误报 `TOWER_PAGE`，该状态 2026-12-19 已删），入口是 `wxgrind -SettleOcr`。兜底判据**不采信** `-Quick` 探针的 `SETTLE_PAGE/AUTO_*`（同场景会误报），只用它的 `GOLD_DIALOG`/`STAMINA_POP`；命中文字后还会再排一次「资源道具说明页」（`Invoke-WxStaminaKind`=TOOLTIP 就当体力弹窗），因为弹窗压在结算页上时「再来一次」依旧可见。
+**结算页 OCR 判据（`-Task settlebtn`，2026-12-17 上线、2026-12-19 扶正为 wxgrind 唯一状态来源）**：读结算按钮文字带 (800,236)-(1016,410)，命中「再来一次」或「返回城镇」= 结算页，读空再看 `autobtn` 区分战斗帧 `AUTO_ON/OFF` 与 `UNKNOWN`。典型背景：暗之魔域紫场景像素探针落 `UNKNOWN`（旧版会误报 `TOWER_PAGE`，该状态 2026-12-19 已删）。`wxgrind` 的等结算/进图/收尾统一经 `Invoke-WxSettleProbe` 走这条判据，原 `-SettleOcr` 开关与像素分支已于 2026-12-19 删除、不设回退；`wxprobe` 全量态仅保留作诊断与离线回归。该判据**不采信** `-Quick` 探针的 `SETTLE_PAGE/AUTO_*`（同场景会误报），只用它的 `GOLD_DIALOG`/`STAMINA_POP`；命中文字后还会再排一次「资源道具说明页」（`Invoke-WxStaminaKind`=TOOLTIP 就当体力弹窗），因为弹窗压在结算页上时「再来一次」依旧可见。
 
 ## 弹窗分类 `wxpopup`
 

@@ -1,11 +1,13 @@
-﻿param([int]$Rounds = 1, [int]$Pid2 = 0, [int]$RetryX = 936, [int]$RetryY = 269, [int]$SettleWaitSec = 90, [int]$EnterWaitSec = 25, [int]$RetryAttempts = 1, [switch]$AutoRetry, [bool]$Revive = $true, [int]$ReviveMax = 2, [switch]$SettleOcr)
-# -SettleOcr（2026-12-17 新增）：结算/进图判据改走「结算按钮文字 OCR」（_wxcore.Invoke-WxSettleProbe），
-#   即 settlebtn 任务读到「再来一次/返回城镇」= 结算页，读不到且 autobtn=ON = 战斗帧。
-#   使用场景：冥渊紫场景（暗之魔域等）像素探针认不出战斗/结算帧（旧版误报 TOWER_PAGE，
-#     该状态 2026-12-19 已删，现落 UNKNOWN），导致进图判据
-#     `$enterOk=@('AUTO_ON','AUTO_OFF')` 永不成立、每回合 exit 2。
-#   默认关闭：不加开关时行为与退出码零变化（等结算/进图/收尾仍用 Invoke-ProbeHeal）。
-#   开关只换「状态来源」，退出码语义（0/2/3/5/6/7/9、reason=TICKET/STAMINA 分流）一律不动。
+﻿param([int]$Rounds = 1, [int]$Pid2 = 0, [int]$RetryX = 936, [int]$RetryY = 269, [int]$SettleWaitSec = 90, [int]$EnterWaitSec = 25, [int]$RetryAttempts = 1, [switch]$AutoRetry, [bool]$Revive = $true, [int]$ReviveMax = 2)
+# 判据（2026-12-19 扶正为唯一来源）：等结算/进图/收尾统一走「结算按钮文字 OCR」
+#   （_wxcore.Invoke-WxSettleProbe）——settlebtn 任务读到「再来一次/返回城镇」= 结算页，
+#   读不到且 autobtn=ON/OFF = 战斗帧；金弹窗/体力弹窗仍由其内部 Quick 像素前置 + 体力 OCR 兜底识别。
+#   历史：2026-12-17 曾以 -SettleOcr 开关灰度（治冥渊紫场景像素探针误报/认不出、进图判据
+#     `$enterOk=@('AUTO_ON','AUTO_OFF')` 永不成立、每回合 exit 2）；2026-12-19 实机 24 把验证稳定后，
+#     该开关与刷图链上的像素分支一并删除、原地退役，不设回退开关（旧命令里的 -SettleOcr 需自行去掉）。
+#   退出码语义（0/2/3/5/6/7/9、reason=TICKET/STAMINA 分流）一律不动。
+#   边界：_wxcore.Invoke-WxProbe/Invoke-WxProbeHeal 本体保留——SettleProbe 内部 Quick、
+#     wxprobe 诊断、离线回归表 A1、wxrelogin/wxcharsel 起点判定仍在用，退役的只是本刷图链拿像素状态当判据。
 # 固化刷本循环（2026-10-24 新增，替代 wxfarm 的通用扫描方案，语法0错误未实战）
 # 思路：不再扫描按钮位置——结算「再来一次」用固定坐标（圣殿两行布局实测 (936,269)），
 #       每步用 wxprobe 验证状态，异常即停。依赖 wxprobe/wxclick 同目录。
@@ -50,27 +52,18 @@ if ($AutoRetry) {
 # 现用 _wxcore.Find-WxRetryY（纯算法）/ Resolve-WxRetryCoords（取图+回退，支持 -Img 离线验图）。
 # 判据、扫描带（BX=915±25 / y225-444 / 连续段>=10px）、回退逻辑全部逐字照搬，零漂移。
 # 原 Invoke-Probe（子进程调 wxprobe.ps1 的字符串版）于 P5b 删除——改薄后已无调用者。
-# 探针统一走 _wxcore.Invoke-WxProbe（同进程）与 Invoke-WxProbeHeal（带自愈）。
+# 2026-12-19 起本文件状态判据统一走 _wxcore.Invoke-WxSettleProbe（OCR）；
+#   _wxcore.Invoke-WxProbe / Invoke-WxProbeHeal 仅由 SettleProbe 内部 Quick 与诊断/离线回归使用。
 # ⚠ P5a 实测结论（重要，别按旧估计做规划）：
 #   单次 wxprobe 子进程实际约 **1.2s**（早先估的 0.3-0.5s 明显偏低）——因为每次都要
 #   dot-source _wxcommon（含 Add-Type 编译）+ 抓图 + 全区扫描。
 #   ⇒ 段1 名义上「1s 轮询」，实际每轮约 2.2s；切同进程后降到约 1.2s，等结算页近乎提速一倍。
 #   ⇒ 冒烟（两次探针）从 5.2s 降到 2.7s。
-function Invoke-ProbeHeal {
-    param([switch]$Quick)
-    # 2026-11-01 P5b：自愈逻辑已固化到 _wxcore.Invoke-WxProbeHeal（返回对象，D1 口径：不 wxresize）。
-    #   这里只做「对象 → 状态字符串」适配，供段2/段3/final 等仍按字符串比较的调用点使用。
-    #   保持字符串接口是为了不动那些调用点，减少一次改动的波及面。
-    $r = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick:$Quick
-    if ($r.Err) { return "ERR" }
-    return $r.State
-}
-# 状态来源开关（2026-12-17）：-SettleOcr 时改用结算按钮文字 OCR（_wxcore.Invoke-WxSettleProbe），
-#   否则维持像素探针。两条路都返回同一套状态字符串（SETTLE_PAGE/AUTO_ON/AUTO_OFF/…），
+# 状态判据（2026-12-19 起唯一来源，像素分支已删除）：结算按钮文字 + 自动战斗按钮 OCR，
+#   统一走 _wxcore.Invoke-WxSettleProbe。返回同一套状态字符串
+#   （SETTLE_PAGE/AUTO_ON/AUTO_OFF/GOLD_DIALOG/STAMINA_POP/UNKNOWN/ERR），
 #   故下游的 $enterOk 判据、break/exit 分支、日志格式全部不用改。
 function Get-JudgeState {
-    param([switch]$Quick)
-    if (-not $SettleOcr) { return (Invoke-ProbeHeal -Quick:$Quick) }
     $r = Invoke-WxSettleProbe -Pid2 $Pid2
     if ($r.Err) { return "ERR" }
     return $r.State
@@ -107,7 +100,8 @@ for ($i = 1; $i -le $Rounds; $i++) {
     # 1) 等结算页（2026-11-01 P5b：内联 while → _wxflow.Wait-WxState 状态机）
     #    原手工 while + goldStreak/unkStreak 两个计数器 + 四处 exit 已下沉；
     #    GOLD 三连确认、UNKNOWN 十连全探、体力弹窗、超时的判据与计数行为逐行照搬，零漂移。
-    #    2026-11-08 14:00 增补：若等来的是 STAMINA（像素命中），先交给 Resolve-WxStaminaStop 裁定——
+    #    2026-11-08 14:00 增补：若等来的是 STAMINA（SettleProbe 内 Quick 像素前置或 settlebtn HIT 后的体力 OCR），
+    #      先交给 Resolve-WxStaminaStop 裁定——
     #      是「资源道具说明」就点空白关掉、回到等待（continue），不再当成体力刷完停机。
     # 复活重入（2026-11-01 第二层，用户定版）：状态机遇 `POPUP_REVIVE` 且授权时会点「立即复活」并返回 REVIVED。
     #   复活后画面回到战斗，但**自动战斗是关着的**——不重开就是接着站桩连环死，把羽毛烧光。故此时必须
@@ -120,7 +114,7 @@ for ($i = 1; $i -le $Rounds; $i++) {
     $tooltipCloses = 0
     while ($true) {
         while ($true) {
-            $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0) -OcrJudge:$SettleOcr
+            $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0)
             if ($w.Result -ne "REVIVED") { break }
             $reviveLeft--
             "round ${i}: REVIVED (left=$reviveLeft) -> re-ensure auto"
@@ -161,8 +155,8 @@ for ($i = 1; $i -le $Rounds; $i++) {
     $entered = $false
     #    注意：用 for 而非 foreach (1..$RetryAttempts)——PS 的 1..0 会展开成 (1,0) 两元素，
     #    传 0 反而点两次。for 在 <=0 时天然不循环，直接落到 exit 2。
-    # 进图判定（2026-11-08 用户定版）：只认战斗画面本身——探针认出 AUTO_ON/AUTO_OFF
-    #   （判据=齿轮单态模板 或 自动按钮双态差值，_wxcore 固化）才算进图。
+    # 进图判定（2026-11-08 用户定版；2026-12-19 判据来源换成 OCR）：只认战斗画面本身——
+    #   SettleProbe 的 autobtn OCR 读出 AUTO_ON/AUTO_OFF（左上「取消自动/自动战斗」按钮）才算进图。
     #   弹窗不算进图：进图瞬间没有礼包弹窗（用户实测），GOLD_DIALOG/STAMINA_POP 不是「已进入」的证据。
     #   UNKNOWN/登录页/加载中/遮挡/弹窗一律继续轮询，EnterWaitSec 内等不到战斗画面就 exit 2。
     #   STAMINA_POP 不再等于停机（2026-11-08 14:00 改）：先由 Resolve-WxStaminaStop 裁定——

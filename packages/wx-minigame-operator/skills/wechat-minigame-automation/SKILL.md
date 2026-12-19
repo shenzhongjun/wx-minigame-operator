@@ -101,7 +101,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 脚本 | 用途 | 关键参数 |
 |---|---|---|
 | `wxpreflight.ps1` / `wxstam.ps1` | 开局预检（档案齐全 + 要点）/ 体力读数（`LOW`<10 不可跑、`OK`≥10） | 无 / `-Pid2 -Mode` |
-| `wxgrind.ps1` | **固化刷本循环（主力）**：探针验证 + GOLD 连续 3 次确认；`-SettleOcr` 改用结算按钮文字 OCR 判据（紫场景探针误判时用，默认关） | `-Rounds -AutoRetry -SettleWaitSec -SettleOcr` |
+| `wxgrind.ps1` | **固化刷本循环（主力）**：状态判据统一走结算按钮/自动按钮 OCR（`settlebtn`，2026-12-19 扶正为唯一判据）+ GOLD 连续 3 次确认；像素判据与 `-SettleOcr` 开关已从本链删除 | `-Rounds -AutoRetry -SettleWaitSec` |
 | `wxprobe.ps1` | 状态探针 | `-Pid2 -Debug` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
 | `wxrelogin.ps1` | **重登链（登录唯一入口）**：礼包先清场 → 金弹窗分类处置 → server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 确认主城 | `-Char -TownTimeoutSec -AssumeGold` |
