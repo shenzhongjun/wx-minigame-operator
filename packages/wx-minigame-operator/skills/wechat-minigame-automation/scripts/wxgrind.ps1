@@ -1,4 +1,10 @@
-﻿param([int]$Rounds = 1, [int]$Pid2 = 0, [int]$RetryX = 936, [int]$RetryY = 269, [int]$SettleWaitSec = 90, [int]$EnterWaitSec = 25, [int]$RetryAttempts = 1, [switch]$AutoRetry, [bool]$Revive = $true, [int]$ReviveMax = 2)
+﻿param([int]$Rounds = 1, [int]$Pid2 = 0, [int]$RetryX = 936, [int]$RetryY = 269, [int]$SettleWaitSec = 90, [int]$EnterWaitSec = 25, [int]$RetryAttempts = 1, [switch]$AutoRetry, [bool]$Revive = $true, [int]$ReviveMax = 2, [switch]$SettleOcr)
+# -SettleOcr（2026-12-17 新增）：结算/进图判据改走「结算按钮文字 OCR」（_wxcore.Invoke-WxSettleProbe），
+#   即 settlebtn 任务读到「再来一次/返回城镇」= 结算页，读不到且 autobtn=ON = 战斗帧。
+#   使用场景：冥渊紫场景（暗之魔域等）像素探针稳定误报 TOWER_PAGE，导致进图判据
+#     `$enterOk=@('AUTO_ON','AUTO_OFF')` 永不成立、每回合 exit 2。
+#   默认关闭：不加开关时行为与退出码零变化（等结算/进图/收尾仍用 Invoke-ProbeHeal）。
+#   开关只换「状态来源」，退出码语义（0/2/3/5/6/7/9、reason=TICKET/STAMINA 分流）一律不动。
 # 固化刷本循环（2026-10-24 新增，替代 wxfarm 的通用扫描方案，语法0错误未实战）
 # 思路：不再扫描按钮位置——结算「再来一次」用固定坐标（圣殿两行布局实测 (936,269)），
 #       每步用 wxprobe 验证状态，异常即停。依赖 wxprobe/wxclick 同目录。
@@ -58,6 +64,16 @@ function Invoke-ProbeHeal {
     if ($r.Err) { return "ERR" }
     return $r.State
 }
+# 状态来源开关（2026-12-17）：-SettleOcr 时改用结算按钮文字 OCR（_wxcore.Invoke-WxSettleProbe），
+#   否则维持像素探针。两条路都返回同一套状态字符串（SETTLE_PAGE/AUTO_ON/AUTO_OFF/…），
+#   故下游的 $enterOk 判据、break/exit 分支、日志格式全部不用改。
+function Get-JudgeState {
+    param([switch]$Quick)
+    if (-not $SettleOcr) { return (Invoke-ProbeHeal -Quick:$Quick) }
+    $r = Invoke-WxSettleProbe -Pid2 $Pid2
+    if ($r.Err) { return "ERR" }
+    return $r.State
+}
 # ---- 挂机保活：不做（poke 已证伪并删除）----
 # poke 无法重置挂机计时、战斗中点没反应、非战斗场景也不需要，净效果只有子进程开销 + 抢前台。
 # 挂机弹窗由段1/段3 的单源守卫 Invoke-WxGoldGuard 处置（分类 POPUP_IDLE → 点确定 → 复验）。
@@ -103,7 +119,7 @@ for ($i = 1; $i -le $Rounds; $i++) {
     $tooltipCloses = 0
     while ($true) {
         while ($true) {
-            $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0)
+            $w = Wait-WxState -Pid2 $Pid2 -Target "SETTLE_PAGE" -TimeoutSec $SettleWaitSec -GoldGuard -VerifyLogin -AllowRevive:($reviveLeft -gt 0) -OcrJudge:$SettleOcr
             if ($w.Result -ne "REVIVED") { break }
             $reviveLeft--
             "round ${i}: REVIVED (left=$reviveLeft) -> re-ensure auto"
@@ -157,7 +173,7 @@ for ($i = 1; $i -le $Rounds; $i++) {
         if (-not $rc.Auto -and $AutoRetry) { Write-Host "retry autoscan failed, fallback fixed ($($rc.X),$($rc.Y))" }
         "round ${i}: click retry (attempt $attempt/$RetryAttempts, target=$($rc.X),$($rc.Y)$(if ($rc.Auto) { ' (auto)' } else { '' }))"
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
-        $t = 0; $st = Invoke-ProbeHeal; $popTries = 0
+        $t = 0; $st = Get-JudgeState; $popTries = 0
         while (($enterOk -notcontains $st) -and ($t -lt $EnterWaitSec)) {
             # 2026-11-08 14:00：同段1——先裁定是不是「资源道具说明」，是就关掉接着等，不是才停。
             if ($st -eq "STAMINA_POP") {
@@ -165,14 +181,14 @@ for ($i = 1; $i -le $Rounds; $i++) {
                 $rsEnter = Resolve-WxStaminaStop -Pid2 $Pid2 -Attempt $popTries
                 if ($rsEnter.Action -eq "CONTINUE") {
                     "round ${i}: resource tooltip closed (enter wait #$popTries), keep polling"
-                    Start-Sleep -Milliseconds 500; $t += 1; $st = Invoke-ProbeHeal; continue
+                    Start-Sleep -Milliseconds 500; $t += 1; $st = Get-JudgeState; continue
                 }
                 if ($rsEnter.Reason -eq "TICKET") { "STOP: ticket popup, not stamina (换图继续，勿收工) reason=TICKET ocr=[$($rsEnter.Raw)]"; exit 5 }
                 if ($rsEnter.Reason -eq "STAMINA") { "STOP: stamina popup, confirmed by ocr reason=STAMINA ocr=[$($rsEnter.Raw)]"; exit 5 }
                 if ($rsEnter.Reason -eq "ERR") { "STOP: stamina verdict failed (dismiss/probe error) reason=ERR err=[$($rsEnter.Err)]"; exit 9 }
                 "STOP: stamina popup, ocr unconfirmed reason=$($rsEnter.Reason) ocr=[$($rsEnter.Raw)] err=[$($rsEnter.Err)]"; exit 5
             }
-            Start-Sleep -Seconds 1; $t += 1; $st = Invoke-ProbeHeal
+            Start-Sleep -Seconds 1; $t += 1; $st = Get-JudgeState
         }
         if ($enterOk -contains $st) { $entered = $true; break }
         "round ${i}: not entered after attempt $attempt (state=$st, waited ${t}s)"
@@ -191,5 +207,5 @@ for ($i = 1; $i -le $Rounds; $i++) {
     # 4) 等战斗结束（下一轮的等结算负责等待）
 }
 "LOOP: $Rounds rounds completed"
-$st = Invoke-ProbeHeal
+$st = Get-JudgeState
 "final state=$st"

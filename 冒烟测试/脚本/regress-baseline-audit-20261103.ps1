@@ -2,7 +2,7 @@
 # 目的：以脚本现有判据为准，逐张跑出真实输出，用于核对《回归清单》的期望是否成立。
 # 用法：powershell.exe -NoProfile -ExecutionPolicy Bypass -File <本文件>
 # 特性：单进程跑完全部图片；OCR 引擎只初始化一次（避免每图重建 2s）。
-# 产出：表A（状态探针+弹窗分类+结算扫描）、表B（OCR 六个任务命中矩阵）
+# 产出：表A（状态探针+弹窗分类+结算扫描）、表B（OCR 七个任务命中矩阵）
 # 注意：本脚本只读图片，不抓屏、不点鼠标、不碰游戏窗口。
 
 param(
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PkgScripts '_wxcommon.ps1')
 . (Join-Path $PkgScripts '_wxcore.ps1')
 
-$tasks = @('charsel', 'town', 'server', 'autobtn', 'scr1w', 'scr2w')
+$tasks = @('charsel', 'town', 'server', 'autobtn', 'scr1w', 'scr2w', 'settlebtn')
 
 function Get-ImgSize([string]$p) {
     $b = New-Object System.Drawing.Bitmap $p
@@ -91,6 +91,7 @@ foreach ($f in $files) {
         自动战 = $cells['autobtn']
         第一屏 = $cells['scr1w']
         第二屏 = $cells['scr2w']
+        结算钮 = $cells['settlebtn']
         弹窗正文 = $po.OcrRaw
     }
 }
@@ -103,7 +104,7 @@ Write-Host "== 表A2 弹窗分类 / 结算按钮扫描 =="
 $rowsP | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 
 if (-not $SkipOcr) {
-    Write-Host "== 表B OCR 六任务命中矩阵（HIT=读到关键词）=="
+    Write-Host "== 表B OCR 七任务命中矩阵（HIT=读到关键词）=="
     $rowsB | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 }
 

@@ -335,6 +335,60 @@ function Invoke-WxProbe {
             -TownTop $townTop -TownBot $townBot)
 }
 
+# ================= 结算页 OCR 判据（2026-12-17 固化）=================
+# IN : 游戏窗口在前台（或 -Img 传完整客户区截图）
+# OUT: { State; Quick; Raw; Class; Err }，State ∈ GOLD_DIALOG / STAMINA_POP / SETTLE_PAGE / AUTO_ON / AUTO_OFF / UNKNOWN / ERR
+#
+# 为什么要有它（2026-12-16 暗之魔域实机）：
+#   冥渊紫场景里 probe 的战斗按钮模板不匹配（齿轮/按钮都判不可见），于是：
+#     · 战斗帧      → nSettle≥10 且金<100 → 误报 TOWER_PAGE（探针 L304）
+#     · 结算页      → 同样丢「战斗按钮可见」，也落 TOWER_PAGE
+#   结果 wxgrind 的进图判据（只认 AUTO_ON/AUTO_OFF）永远不成立，连刷两回合各 exit 2。
+#   改法不是重标模板（要重裁+重标定+全量回归），而是旁路一条 OCR 判据：读结算按钮文字。
+#
+# 判据顺序（顺序即优先级，别调换）：
+#   1) Quick 探针 GOLD_DIALOG：金框压屏时文字必读不出，先让调用方的守卫处理死亡/挂机/顶号
+#   2) Quick 探针 STAMINA_POP：保留原「体力/门票」三连确认 + Resolve-WxStaminaStop 分流，红线不下沉
+#   3) settlebtn OCR 命中（「再来一次」/「返回城镇」）→ SETTLE_PAGE
+#   4) autobtn OCR（取消自动=ON / 自动战斗=OFF）→ AUTO_ON / AUTO_OFF
+#   5) 其余 UNKNOWN
+#   ⚠ 明确不采信 Quick 的 SETTLE_PAGE / AUTO_*：冥渊红紫场景 Quick 会误报 SETTLE_PAGE
+#     （run-environment-pitfalls.md 已记），采信它等于把误报搬进新判据。
+function Invoke-WxSettleProbe {
+    param([int]$Pid2 = 0, [string]$Img = "", [switch]$Debug)
+    $mk = {
+        param($st, $q = "", $raw = "", $cls = "", $err = "")
+        [pscustomobject]@{ State = $st; Quick = $q; Raw = $raw; Class = $cls; Err = $err }
+    }
+    # ---- 1/2) 先看一眼像素态（金弹窗/体力弹窗优先）----
+    $q = $null
+    if ($Img -ne "") { $q = Invoke-WxProbe -Img $Img -Quick }
+    else { $q = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick }
+    if ($q.Err) { return (& $mk "ERR" "" "" "" $q.Err) }
+    $qs = "$($q.State)"
+    if ($qs -eq "GOLD_DIALOG") { return (& $mk "GOLD_DIALOG" $qs) }
+    if ($qs -eq "STAMINA_POP") { return (& $mk "STAMINA_POP" $qs) }
+
+    # ---- 3) 结算按钮文字带 ----
+    $s = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task settlebtn
+    if ($s.Err) { return (& $mk "ERR" $qs "" "" "settlebtn OCR: $($s.Err)") }
+    if ($s.Hit) {
+        # 先排掉「资源道具说明页」：2026-12-16 实测体力弹窗压在结算页上时，「再来一次」仍在弹窗右侧可见，
+        #   只看文字会判成结算页 → 点再来一次 → 弹窗再弹 → 空转到超时（丢 reason=TICKET/STAMINA 分流）。
+        #   这里只在 HIT 时多花一次 OCR（每回合仅一次）；战斗帧 MISS 不付这个成本。
+        $sk = Invoke-WxStaminaKind -Pid2 $Pid2 -Img $Img
+        if ($sk.Kind -eq "TOOLTIP") { return (& $mk "STAMINA_POP" $qs "$($s.Raw)") }
+        return (& $mk "SETTLE_PAGE" $qs "$($s.Raw)")
+    }
+
+    # ---- 4) 战斗帧：读左上角自动战斗按钮 ----
+    $a = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task autobtn
+    if ($a.Err) { return (& $mk "ERR" $qs "$($s.Raw)" "" "autobtn OCR: $($a.Err)") }
+    if ($a.Class -eq "ON") { return (& $mk "AUTO_ON" $qs "$($s.Raw)" "ON") }
+    if ($a.Class -eq "OFF") { return (& $mk "AUTO_OFF" $qs "$($s.Raw)" "OFF") }
+    return (& $mk "UNKNOWN" $qs "$($s.Raw)" "$($a.Class)")
+}
+
 # ================= 弹窗分类器 =================
 # IN : 游戏窗口在前台（或 -Img），画面可能是任意场景
 # OUT: Popup 为 POPUP_NONE / POPUP_PACK / POPUP_RELOGIN / POPUP_IDLE / POPUP_EXTEND / POPUP_REVIVE / POPUP_UNKNOWN
@@ -647,6 +701,17 @@ $script:WxOcrTasks = @{
     # 同弹窗的「恭喜获得」是描边艺术字，六档放大全读不出——不要为它建任务，
     #   用「blankclose 命中 且 petstar 不命中」认它（见 judges.md）。
     petresetpop = @{ x0 = 430; y0 = 125; x1 = 720; y1 = 180; kind = 'kw'; kw = '返还材料'; minhit = 2; f = 8 }
+    # 结算按钮文字带（2026-12-16 暗之魔域实机标定，2026-12-17 固化）：
+    #   用途 = 探针认不出结算页时的 OCR 兜底判据（冥渊紫场景 probe 稳定误报 TOWER_PAGE）。
+    #   区域 (800,236)-(1016,410)：纵向罩住「再来一次 y≈270 / 其它关卡 y≈333 / 返回城镇 y≈392」三栏按钮带；
+    #     两栏版式（再来一次 y≈270、返回城镇 y≈334）同样落在带内，见 coords.md「结算页两种版式」。
+    #   关键字池 = 再来一次 + 返回城镇：三栏只读最上或最下都能命中；minhit=3 允许掉 1 字
+    #     （「再来一次」4 字，留容错给描边字/压横幅帧）。
+    #   ⚠ 不配 retry：战斗期 MISS 是常态，重扫只会把轮询拖慢；配 boxes 做倍数兜底即可。
+    settlebtn = @{
+        x0 = 800; y0 = 236; x1 = 1016; y1 = 410; kind = 'kw'; kw = '再来一次'; kw2 = '返回城镇'; minhit = 3
+        boxes = @(@(800, 236, 1016, 410, 8), @(800, 236, 1016, 410, 6), @(800, 236, 1016, 410, 10))
+    }
 }
 
 function New-WxOcrResult {

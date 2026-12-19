@@ -54,6 +54,8 @@
 
 **战斗画面由 `wxprobe` 双门判定（齿轮 + 自动按钮，两个都要命中）**，不要凭单一特征猜战斗状态。
 
+**结算页 OCR 兜底（`-Task settlebtn`，2026-12-17）**：读结算按钮文字带 (800,236)-(1016,410)，命中「再来一次」或「返回城镇」= 结算页，读空 = 非结算。只在 `wxprobe` 不可信的场景用（典型：暗之魔域紫场景稳定误报 `TOWER_PAGE`），入口是 `wxgrind -SettleOcr`。兜底判据**不采信** `-Quick` 探针的 `SETTLE_PAGE/AUTO_*`（同场景会误报），只用它的 `GOLD_DIALOG`/`STAMINA_POP`；命中文字后还会再排一次「资源道具说明页」（`Invoke-WxStaminaKind`=TOOLTIP 就当体力弹窗），因为弹窗压在结算页上时「再来一次」依旧可见。
+
 ## 弹窗分类 `wxpopup`
 
 弹窗一律归 `wxpopup` 判、表驱动处置，`wxprobe` 不出弹窗态。每类的处置与红线：

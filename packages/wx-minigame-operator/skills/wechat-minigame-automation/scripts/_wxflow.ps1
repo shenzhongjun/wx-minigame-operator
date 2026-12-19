@@ -136,6 +136,7 @@ function Wait-WxState {
         [int]$UnknownDeepN = 10,     # UNKNOWN 连续多少次后做一次全量探针验踢线
         [switch]$NoSleep,            # 测试用：跳过 sleep
         [switch]$AllowRevive,        # 允许守卫点「立即复活」（次数封顶由调用方管）
+        [switch]$OcrJudge,           # 用结算页 OCR 判据（Invoke-WxSettleProbe）替代像素探针，2026-12-17
         [scriptblock]$Probe = $null  # 测试用：注入探针（签名 { param($quick) -> 状态字符串 }）
     )
     # ⚠ 严禁在此处加 .GetNewClosure()（事件23，2026-11-01，v1.1.22 实战炸链）：
@@ -150,6 +151,13 @@ function Wait-WxState {
     $probeCall = {
         param($q)
         if ($Probe) { return (& $Probe $q) }
+        # -OcrJudge（2026-12-17）：冥渊紫场景像素探针稳定误报 TOWER_PAGE，改用结算按钮文字判据。
+        #   只换「状态来源」，下面的 GOLD/STAMINA/UNKNOWN 处置分支与状态词表一行不改。
+        if ($OcrJudge) {
+            $r = Invoke-WxSettleProbe -Pid2 $Pid2
+            if ($r.Err) { return "ERR" }
+            return $r.State
+        }
         $r = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick:$q
         if ($r.Err) { return "ERR" }
         return $r.State
