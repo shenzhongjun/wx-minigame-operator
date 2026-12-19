@@ -9,7 +9,7 @@
 #   3) -Task pagetitle（2026-11-10）→ OCR=pagetitle raw=[页面名称]：读「返回键右侧的名称带」，只回文本不判 HIT，
 #      调用方拿 raw 自行比对（例：含「公会」=公会页）。区域与样本见 coords.md「页面名称区」。
 #   4) -Task settlebtn（2026-12-17）→ 结算按钮文字带 (800,236)-(1016,410)，HIT=结算页、MISS=非结算。
-#      用途：冥渊紫场景像素探针稳定误报 TOWER_PAGE 时的兜底判据；wxgrind -SettleOcr 走的就是这条。
+#      用途：冥渊紫场景像素探针认不出结算帧时的兜底判据；wxgrind -SettleOcr 走的就是这条。
 # 任务表与匹配规则（N 字命中/2字零容差/kw2 合并池）见 _wxcore.ps1 $script:WxOcrTasks 与 Invoke-WxOcrOnce。
 . (Join-Path $PSScriptRoot '_wxcommon.ps1')
 . (Join-Path $PSScriptRoot '_wxcore.ps1')

@@ -23,7 +23,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PkgScripts '_wxcommon.ps1')
 . (Join-Path $PkgScripts '_wxcore.ps1')
 
-$tasks = @('charsel', 'town', 'server', 'autobtn', 'scr1w', 'scr2w', 'settlebtn')
+# 2026-12-19：scr1w/scr2w 已随 v1.4.0 删任务表（选角去判屏），审计矩阵同步去掉这两列；
+#             town 小字任务同日删除，剩 4 个 OCR 任务。
+$tasks = @('charsel', 'server', 'autobtn', 'settlebtn')
 
 function Get-ImgSize([string]$p) {
     $b = New-Object System.Drawing.Bitmap $p
@@ -86,11 +88,8 @@ foreach ($f in $files) {
     $rowsB += [pscustomobject]@{
         图     = $f.Name
         选角页 = $cells['charsel']
-        主城   = $cells['town']
         区服   = $cells['server']
         自动战 = $cells['autobtn']
-        第一屏 = $cells['scr1w']
-        第二屏 = $cells['scr2w']
         结算钮 = $cells['settlebtn']
         弹窗正文 = $po.OcrRaw
     }
@@ -104,7 +103,7 @@ Write-Host "== 表A2 弹窗分类 / 结算按钮扫描 =="
 $rowsP | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 
 if (-not $SkipOcr) {
-    Write-Host "== 表B OCR 七任务命中矩阵（HIT=读到关键词）=="
+    Write-Host "== 表B OCR 四任务命中矩阵（HIT=读到关键词）=="
     $rowsB | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 }
 

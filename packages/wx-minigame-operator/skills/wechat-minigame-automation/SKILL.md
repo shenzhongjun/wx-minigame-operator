@@ -111,7 +111,6 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxpopup.ps1` | 弹窗分类器（OCR 关键字分类，主体在 `_wxcore.Invoke-WxPopup`） | `-Pid2 -Img` |
 | `wxblankclose.ps1` | **空白关闭弹窗**：读「点击空白处关闭」，读到就点提示中心并复验消失，读不到不点 | `-Pid2 -Img -NoClick` |
 | `wxautoensure.ps1` | **自动战斗确保（全链唯一入口）**：轮询 OCR → 点锚点 → 重读验证 | `-Pid2 -TimeoutSec` |
-| `wxnav-tower.ps1` | 塔练习导航链：主城 → 副本 → 塔 → 练习模式 → 出战，三段断言 | `-Pid2 -SkipStart` |
 | `_wxcommon.ps1` | 公共库：设计坐标常量、窗口查找、等比换算、截图归一化、模板匹配；全部脚本 dot-source | — |
 | `_wxcore.ps1` | 同进程模块库：`Invoke-WxProbe` / `Invoke-WxPopup` / `Invoke-WxOcr` / `Invoke-WxClick` 函数本体，只返回对象不打印。**OCR 引擎在进程内缓存，勿改为每次重建** | — |
 | `_wxflow.ps1` | 策略层：`Invoke-WxGoldGuard` 金弹窗处置、`Wait-WxState` 状态机（含 GOLD/体力三连确认、UNKNOWN 十连深探） | 需先 dot-source `_wxcommon` + `_wxcore` |
@@ -123,7 +122,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 判定结论（主城身份、页面身份、自动战斗、弹窗分类）**全部在 `judges.md`**，本文件不重复；OCR 区域与探针阈值参数在 `_wxcore.ps1`。
 
-模板匹配只剩一个现役用途：`wxprobe` 全量模式用模板是否可见做结算门控（区分塔页红月），`wxrelogin`/`wxcharsel` 的起点判定在用。模板持续 UNKNOWN 且窗口同比例，才说明真重排了——**截图留证；能安全继续就继续，阻塞才停手并在任务结束后报告，重裁属开发侧**。
+模板匹配只剩一个现役用途：`wxprobe` 全量模式用模板是否可见做结算门控（结算页必须同时认得出战斗按钮），`wxrelogin`/`wxcharsel` 的起点判定在用。模板持续 UNKNOWN 且窗口同比例，才说明真重排了——**截图留证；能安全继续就继续，阻塞才停手并在任务结束后报告，重裁属开发侧**。
 
 ## 低延迟
 

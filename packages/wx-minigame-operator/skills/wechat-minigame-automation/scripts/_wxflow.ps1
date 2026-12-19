@@ -151,7 +151,7 @@ function Wait-WxState {
     $probeCall = {
         param($q)
         if ($Probe) { return (& $Probe $q) }
-        # -OcrJudge（2026-12-17）：冥渊紫场景像素探针稳定误报 TOWER_PAGE，改用结算按钮文字判据。
+        # -OcrJudge（2026-12-17）：冥渊紫场景像素探针认不出结算帧，改用结算按钮文字判据。
         #   只换「状态来源」，下面的 GOLD/STAMINA/UNKNOWN 处置分支与状态词表一行不改。
         if ($OcrJudge) {
             $r = Invoke-WxSettleProbe -Pid2 $Pid2

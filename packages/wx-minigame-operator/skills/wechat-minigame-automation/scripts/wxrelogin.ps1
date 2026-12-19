@@ -85,7 +85,7 @@ if ($pi.Cls -eq "POPUP_PACK") {
     "phase1 after close state=$st popup=$($pi.Cls)"
 }
 if ($st -eq "TOWN_PAGE") { "ALREADY_TOWN: 已在主城，重登链不适用（未执行任何点击）"; exit 0 }
-if ($st -in @("TOWER_PAGE", "SETTLE_PAGE", "AUTO_ON", "AUTO_OFF")) { "STOP: state=$st 已在游戏内，重登链不适用"; exit 9 }
+if ($st -in @("SETTLE_PAGE", "AUTO_ON", "AUTO_OFF")) { "STOP: state=$st 已在游戏内，重登链不适用"; exit 9 }
 if ($st -eq "GOLD_DIALOG") {
     "phase1 popup=$($pi.Cls)$(TS)"
     # 2026-11-01 P3：切到单源守卫（传入已探分类，不重复探）。VerifyLogin 不用——阶段2 自会轮询登录页。

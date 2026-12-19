@@ -150,8 +150,9 @@ function Test-WxTownPage {
 
 # ================= 状态探针 =================
 # IN : 游戏窗口在前台（或 -Img 传入完整客户区截图），画面状态未知
-# OUT: State 为 GOLD_DIALOG / SETTLE_PAGE / TOWER_PAGE / AUTO_ON / AUTO_OFF / STAMINA_POP /
+# OUT: State 为 GOLD_DIALOG / SETTLE_PAGE / AUTO_ON / AUTO_OFF / STAMINA_POP /
 #      TOWN_PAGE / OCCLUDED / UNKNOWN 之一，且各区域像素计数一并返回
+#      （TOWER_PAGE 已于 2026-12-19 退役：毁灭之塔不再刷，该状态只剩「接住紫场景误报」的副作用）
 # ⚠️ 2026-11-10 起 TOWN_PAGE 由 Test-WxTownPage（OCR 身份区）判，旧的
 #    「战力条+福利暗金+商城金」像素投票已删除——它在公会页五尺寸全部误报 TOWN_PAGE。
 function Invoke-WxProbe {
@@ -299,9 +300,12 @@ function Invoke-WxProbe {
     #   「谁更像」才是。风险已关：只有齿轮 dGear ≤ 0.50 才会算按钮，主城/选角页/弹窗全部走短路（dOn=dOff=1.0）。
     $state = "UNKNOWN"
     $townTop = -1; $townBot = -1
+    # TOWER_PAGE 分支已于 2026-12-19 删除（用户定版：毁灭之塔不再刷）。
+    #   它原本是「暗红块够多 + 金像素少」的兜底，冥渊紫场景里把战斗帧和结算页一并接成 TOWER_PAGE
+    #   （实机稳定误报），是 wxgrind 每回合 exit 2 的直接原因。删掉后紫场景落到 UNKNOWN，
+    #   进图/结算改由 OCR 判据（Invoke-WxSettleProbe）负责。
     if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
     elseif ($nSettle -ge 10 -and $战斗按钮可见) { $state = "SETTLE_PAGE" }
-    elseif ($nSettle -ge 10 -and $nGold -lt 100) { $state = "TOWER_PAGE" }
     elseif ($战斗按钮可见 -and $dOn -le $thrB -and $dOn -le $dOff) { $state = "AUTO_ON" }
     elseif ($战斗按钮可见 -and $dOff -le $thrB -and $dOff -lt $dOn) { $state = "AUTO_OFF" }
     elseif ($nStam -ge 60) { $state = "STAMINA_POP" }
@@ -325,7 +329,6 @@ function Invoke-WxProbe {
     #   页面身份一律用 OCR：`charsel`（选择角色）/ `pagetitle`（页面名称带）/ `server`（区服）。
     $page = switch -regex ($state) {
         "SETTLE_PAGE|AUTO_ON|AUTO_OFF" { if ($nSettle -ge 10) { "SETTLE" } else { "BATTLE" } }
-        "TOWER_PAGE" { "TOWER" }
         "TOWN_PAGE" { "TOWN" }
         default { "UNKNOWN" }
     }
@@ -341,8 +344,8 @@ function Invoke-WxProbe {
 #
 # 为什么要有它（2026-12-16 暗之魔域实机）：
 #   冥渊紫场景里 probe 的战斗按钮模板不匹配（齿轮/按钮都判不可见），于是：
-#     · 战斗帧      → nSettle≥10 且金<100 → 误报 TOWER_PAGE（探针 L304）
-#     · 结算页      → 同样丢「战斗按钮可见」，也落 TOWER_PAGE
+#     · 战斗帧 / 结算页 → 丢「战斗按钮可见」，探针认不出
+#       （旧版由 TOWER_PAGE 兜底接走、稳定误报；该状态 2026-12-19 已删，现表现为 UNKNOWN）
 #   结果 wxgrind 的进图判据（只认 AUTO_ON/AUTO_OFF）永远不成立，连刷两回合各 exit 2。
 #   改法不是重标模板（要重裁+重标定+全量回归），而是旁路一条 OCR 判据：读结算按钮文字。
 #
@@ -654,7 +657,9 @@ $script:WxOcrAvailable = $null
 $script:WxOcrTasks = @{
     autobtn = @{ x0 = 175; y0 = 158; x1 = 275; y1 = 195; kind = 'auto'; f = 12 }
     charsel = @{ x0 = 0; y0 = 56; x1 = 200; y1 = 115; kind = 'kw'; kw = '选择角色' }
-    town = @{ x0 = 140; y0 = 150; x1 = 270; y1 = 205; kind = 'kw'; kw = '选角'; minhit = 2; retry = 2 }
+    # 旧 town 任务（读左上角「选角」二字，区 (140,150)-(270,205)）已于 2026-12-19 删除：
+    #   窄区域零容错，实机反复读空（11-24、12-11、12-18、12-19 均有留痕），主城身份统一由
+    #   Test-WxTownPage（顶部/底部各四按钮 OCR 命中≥2）+ 探针 TOWN_PAGE 负责。
     server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
     # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。
     # 三框 × 三倍数 **合并**（join）：OCR 对「框尺寸 × 放大倍数」极敏感，而且会给出"错的非空结果"——
@@ -702,7 +707,7 @@ $script:WxOcrTasks = @{
     #   用「blankclose 命中 且 petstar 不命中」认它（见 judges.md）。
     petresetpop = @{ x0 = 430; y0 = 125; x1 = 720; y1 = 180; kind = 'kw'; kw = '返还材料'; minhit = 2; f = 8 }
     # 结算按钮文字带（2026-12-16 暗之魔域实机标定，2026-12-17 固化）：
-    #   用途 = 探针认不出结算页时的 OCR 兜底判据（冥渊紫场景 probe 稳定误报 TOWER_PAGE）。
+    #   用途 = 探针认不出结算页时的 OCR 兜底判据（冥渊紫场景 probe 认不出结算，落 UNKNOWN）。
     #   区域 (800,236)-(1016,410)：纵向罩住「再来一次 y≈270 / 其它关卡 y≈333 / 返回城镇 y≈392」三栏按钮带；
     #     两栏版式（再来一次 y≈270、返回城镇 y≈334）同样落在带内，见 coords.md「结算页两种版式」。
     #   关键字池 = 再来一次 + 返回城镇：三栏只读最上或最下都能命中；minhit=3 允许掉 1 字

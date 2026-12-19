@@ -2,12 +2,12 @@
 # 选角专职脚本（2026-10-27 用户定版拆分；2026-10-31 晚重构等待策略）
 # 流程：状态守卫 → 起始态自适应进选角页（主城点「选角」/已在选角页直进，其余 STOP）
 #       → 按重登机制翻页（不判屏）→ 幂等双击目标卡
-#       → -StartGame 时点开始游戏(1018,634) 并 town OCR 终态确认；默认停在选角页
+#       → -StartGame 时点开始游戏(1018,634) 并轮询 Test-WxTownPage 确认主城；默认停在选角页
 # 卡表（唯一权威，坐标语言 1138x708）：
 #   1(138,342) 2(421,342) 3(704,340) 4(987,340)   第一屏
 #   5(138,370) 6(421,370) 7(704,370)               第二屏（行 y=370，比第一屏低 28px）
 #   ⚠️ (139,536)=翻页按钮≠卡5（2026-10-27 定论，旧档案「直点选5/6」已证伪，见 coords.md）
-# 判据：选角页=wxocr charsel；主城=wxocr town。屏号不由脚本判定：重登后必停第一屏；
+# 判据：选角页=wxocr charsel；主城=探针 TOWN_PAGE（底层 Test-WxTownPage 身份区 OCR）。屏号不由脚本判定：重登后必停第一屏；
 #   同会话中途进选角页时屏幕不定，必须人工确认后用 -NoFlip 跳过自动翻页。
 # OCR 判不了选中态（金框描边）——选卡靠幂等双击（用户定版，勿再提选中态验证）。
 # 前台/最小窗口守卫由 wxclick/wxocr 内置（Confirm-WxForeground / Test-WxMinClientW）。
@@ -64,11 +64,14 @@ if ($SkipGuard) {
     "start state=$st$(TS)"
     if ($st -eq "ERR") { "STOP: probe error"; exit 9 }
     if ($st -eq "GOLD_DIALOG") { "STOP: GOLD_DIALOG 弹窗在场，先走 wxrelogin.ps1 处理（弹窗分类红线在重登链）"; exit 9 }
-    if ($st -in @("TOWER_PAGE", "SETTLE_PAGE", "AUTO_ON", "AUTO_OFF")) { "STOP: 已在游戏内(state=$st)，选角链不适用"; exit 9 }
+    if ($st -in @("SETTLE_PAGE", "AUTO_ON", "AUTO_OFF")) { "STOP: 已在游戏内(state=$st)，选角链不适用"; exit 9 }
 
     # ---- 进选角页（起始态自适应）----
+    # 主城资格只认探针 $st -eq TOWN_PAGE（=Test-WxTownPage 读到主城独有按钮文字）。
+    #   旧 -Task town（读左上角「选角」小字的窄区域判据）已于 2026-12-19 删除：
+    #   区域窄、读空即假阴性，12-18/12-19 两次实机都出现 state=TOWN_PAGE 却被它误拒 exit 9。
     if (-not (Test-OcrTask "charsel")) {
-        if (Test-OcrTask "town") {
+        if ($st -eq "TOWN_PAGE") {
             if (-not (Enter-Charsel)) { "STOP: 点选角 3 次未确认（charsel OCR 未命中），截图人工核对"; exit 9 }
         } else {
             "STOP: 不在主城也不在选角页(state=$st)，先 wxrelogin 或人工核对"; exit 9
@@ -96,11 +99,12 @@ if (-not $StartGame) {
     exit 0
 }
 Invoke-Click "1018:634:600"
+# 终态确认：旧 -Task town 已于 2026-12-19 删除，改轮询 Test-WxTownPage（探针 TOWN_PAGE 的同一实现）。
 $deadline = (Get-Date).AddSeconds(15)
 $townHit = $false
 while ((Get-Date) -lt $deadline) {
-    if (Test-OcrTask "town") { $townHit = $true; break }
+    if ((Test-WxTownPage -Pid2 $Pid2).IsTown) { $townHit = $true; break }
     Start-Sleep -Milliseconds 500
 }
-if ($townHit) { "START ok: town_ocr=HIT (char$Char in town)$(TS)" }
-else { "WARN: 开始游戏后 15s town 未确认（可能加载慢/弹窗），截图人工核对$(TS)" }
+if ($townHit) { "START ok: TOWN_PAGE confirmed (char$Char in town)$(TS)" }
+else { "WARN: 开始游戏后 15s 未确认主城（可能加载慢/弹窗），截图人工核对$(TS)" }

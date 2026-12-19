@@ -1,7 +1,8 @@
 ﻿param([int]$Rounds = 1, [int]$Pid2 = 0, [int]$RetryX = 936, [int]$RetryY = 269, [int]$SettleWaitSec = 90, [int]$EnterWaitSec = 25, [int]$RetryAttempts = 1, [switch]$AutoRetry, [bool]$Revive = $true, [int]$ReviveMax = 2, [switch]$SettleOcr)
 # -SettleOcr（2026-12-17 新增）：结算/进图判据改走「结算按钮文字 OCR」（_wxcore.Invoke-WxSettleProbe），
 #   即 settlebtn 任务读到「再来一次/返回城镇」= 结算页，读不到且 autobtn=ON = 战斗帧。
-#   使用场景：冥渊紫场景（暗之魔域等）像素探针稳定误报 TOWER_PAGE，导致进图判据
+#   使用场景：冥渊紫场景（暗之魔域等）像素探针认不出战斗/结算帧（旧版误报 TOWER_PAGE，
+#     该状态 2026-12-19 已删，现落 UNKNOWN），导致进图判据
 #     `$enterOk=@('AUTO_ON','AUTO_OFF')` 永不成立、每回合 exit 2。
 #   默认关闭：不加开关时行为与退出码零变化（等结算/进图/收尾仍用 Invoke-ProbeHeal）。
 #   开关只换「状态来源」，退出码语义（0/2/3/5/6/7/9、reason=TICKET/STAMINA 分流）一律不动。
