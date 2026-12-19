@@ -6,14 +6,14 @@
 
 ## 一、版本状态
 
-- 本次只做**删除/清理与文档同步**，**未改版本号、未 tag、未发版、未 deploy、未 push**；改动在本会话分两个 commit 本地提交（清理一个、本文档一个），push 与发版仍需用户明确批准。
-- 清理规模：21 个已跟踪文件，+47 / −613（净删约 566 行），其中删除脚本 6 个（塔链 1 + 失效冒烟 5）。
+- 本次只做**删除/清理与文档同步**，**未改版本号、未 tag、未发版、未 deploy、未 push**；截至 2026-12-19 晚主体共三个本地 commit：`7b41422`（塔页/旧 OCR 判据第一轮清理）、`784053f`（本文档初版）、`69a4137`（第二轮冒烟脚本清理 + 本文档同步）；本节之后若还有文档订正，以 `git --no-pager log --oneline -5` 最新一条为准。push 与发版仍需用户明确批准。
+- 清理规模：第一轮 21 个已跟踪文件，+47 / −613（净删约 566 行），删脚本 6 个（塔链 1 + 失效冒烟 5）；第二轮 17 个文件，+19 / −708，删过期/一次性冒烟脚本 12 个、修改留存脚本 4 个（补状态标注/修死路径）。冒烟脚本目录最终只剩 **6 个常驻件**，名单、删留理由与恢复方式见 §四.1。
 - 三道闸：
   - `skills/wx-dev/scripts/devbom.ps1` 对包内 25 个脚本 + 2 个改动冒烟脚本双校验：**PASS 零违规**。
   - `冒烟测试/脚本/regress-baseline-audit-20261103.ps1` 离线回归重跑三次（删 TOWER 后、删 town 后、删 scr 两列后），**19 张图状态列三次逐行一致、退出码 0**；最终表 B 为四任务（charsel/server/autobtn/settlebtn），**零 ERR**。
   - 包内文档 `wxdoclint` PASS（包内文档自那以后未再改；包外清单/对照表改动不属 doclint 范围）。
 - 实机：本次清理后**未做实机验证**（游戏窗口未开）。清理本身是删误报分支与死判据，离线回归护得住像素探针；OCR 扶正的实机验收仍挂在 #35。
-- 工作区：两个 commit 完成后应干净；无 untracked 残留（临时实机循环在系统 Temp，不在仓库，见 §四.4）。
+- 工作区：每轮提交后均 `git status -s` 干净；无 untracked 残留（临时实机循环在系统 Temp，不在仓库，见 §四.4）。
 
 ## 二、本次完成（清理线，已提交）
 
@@ -86,7 +86,7 @@
 
 ## 四、其他遗留与陷阱
 
-1. **冒烟脚本第二轮清理已完成（2026-12-19 晚，commit 见 git log）**：用户裁决“过期的都删、一次性脚本用完就扔，至少要标注”。本轮共删 12 个脚本（删除进了 Git 与回收站，均可恢复），脚本目录只剩 6 个常驻件：
+1. **冒烟脚本第二轮清理已完成（2026-12-19 晚，commit `69a4137`）**：用户裁决“过期的都删、一次性脚本用完就扔，至少要标注”。本轮共删 12 个脚本（删除进了 Git 历史与 Windows 回收站，均可恢复），脚本目录只剩 6 个常驻件：
    - **引用已删判据或硬编码死路径、现在一跑就测旧代码**：`wxsmoke-charsel.ps1`（调 v1.1.7 已删的 scr1/scr2 窄条任务，用户点名删除）、`test-kwhit-unit-2026-10-27.ps1`、`goldguard-click-revive-unit-20261101.ps1`、`guard-smoke-20261101.ps1`、`waitwxstate-unit-20261101.ps1`、`realprobe-waitwxstate-20261101.ps1`、`retry-scan-offline-20261101.ps1`、`grind-v2-全屏胜利结算页循环-2026-11-06.ps1`（后 7 个硬编码 `~/.workbuddy` 货架 marketplaces 旧副本或 `plugins/cache/.../1.1.4` 路径；grind-v2 还写死旧 pid 19420，应急循环能力已被 wxgrind 吸收）。
    - **作者自述一次性、标定/验收早已完成**：`test-minhit-semantics.ps1`（头注自述“临时单测，用完即删”，且函数是复制进脚本的副本，不测真包）、`pet-blankbox-20261118.ps1`、`pet-popup-latency-20261120.ps1`（洗宠标定件，坐标/提速均已固化）、`wxsmoke-ticketpop-20261115.ps1`（邀请函弹窗两路径各 10 轮的一次性实机验收；**ticketpop 判据本体仍在 `_wxcore.ps1` 任务表与专用函数里**，将来 #34 弹窗分流若需要实机冒烟，从 git 历史取回该脚本改造，不要照着旧结论重写判据）。
    - **保留的 6 个常驻件**（头注均有状态说明）：`regress-baseline-audit-20261103.ps1`（常驻回归闸；原头注误写“一次性”、“七个 OCR 任务”，已纠正为四任务）、`probe-dump-fields-20261101.ps1`（原硬编码货架路径已改为按 `$PSScriptRoot` 定位开发目录，清掉 TOWER 残留输出文案，实跑主城图 exit 0）、`btn-bbox-20261101.ps1`、`crop-zoom-20261101.ps1`（这两个本来就标了“常驻”）、`btn-offset-survey-20261108.ps1`、`wxshotclean.ps1`。
@@ -103,7 +103,7 @@
 你是智能体开发员。先读这份交接：
 开发文档/交接/工作交接文档-wx-minigame-operator-塔页旧判据清除-OCR扶正待接手-2026-12-19.md
 再按它指引用 Skill 加载 wx-dev 开发规范与操作员手册（packages/wx-minigame-operator/skills/wechat-minigame-automation/SKILL.md）。
-背景：TOWER_PAGE 误报分支和塔链已删（commit 见 git log 2026-12-19），settlebtn OCR 判据 Invoke-WxSettleProbe 与 wxgrind -SettleOcr 已存在但默认关；今天主线是待办 #35——把 OCR 扶正为 wxgrind 默认判据，并补暗之魔域战斗/结算两张基准图。
+背景：TOWER_PAGE 误报分支和塔链已删（commit 见 git log 2026-12-19），settlebtn OCR 判据 Invoke-WxSettleProbe 与 wxgrind -SettleOcr 已存在但默认关；今天主线是待办 #35——把 OCR 扶正为 wxgrind 默认判据，并补暗之魔域战斗/结算两张基准图。注意：冒烟脚本目录已完成两轮清理，只剩 regress-baseline-audit、probe-dump-fields、btn-bbox、crop-zoom、btn-offset-survey、wxshotclean 这 6 个常驻件，不要引用 wxsmoke-charsel/wxsmoke-ticketpop/各 *-unit-* 等已删脚本（名单与恢复方式见交接文档 §四.1）。
 要求：先熟悉代码、给 2-3 个扶正方案与影响面，动手前等我确认；不许重新加像素兜底、不许丢金弹窗/体力/复活红线；改完跑 devbom + 19 图离线回归 + wxdoclint；实机验收需要我开窗并在场；commit 可以按语义拆分，push、版本号、tag、deploy 必须等我明确批准。
 ```
 
@@ -112,4 +112,4 @@
 - `devbom.ps1` 包内脚本目录（25 份）与 `regress-baseline-audit-20261103.ps1`、`wxsmoke-charswitch10.ps1`（删除前最后一次校验）均 `[PASS] 零违规`。
 - 离线回归三次输出存档（系统 Temp，可能已清）：`regress-20261219.txt`（删 TOWER 后，七任务含 town/scr 列）、`regress-20261219-v2.txt`（删 town 后，六任务）、`regress-20261219-v3.txt`（删 scr 后，四任务，零 ERR）。三次表 A1 状态逐行相同：3 张主城图均 `TOWN_PAGE`，两张自动战斗图 `AUTO_ON/AUTO_OFF`，三张结算图 `SETTLE_PAGE`（叠金框那张按金像素优先判 `GOLD_DIALOG`，与历史一致），其余 `UNKNOWN/GOLD_DIALOG`。
 - 文档：`run-environment-pitfalls.md` 中「判结算以 -Quick 为准」的旧表述已纠正为 settlebtn 文字判据；`judges.md`、`dungeon-runs.md`、`SKILL.md` 清单与当前脚本目录一致（25 个 ps1，无 wxnav-tower）。
-- 第二轮冒烟脚本清理（同日晚）：删除 12 个过期/一次性脚本后，留存的 6 个 ps1 经 PowerShell Parser 语法扫描全部 `OK`；`probe-dump-fields-20261101.ps1 -Img 测试图片集\回归图片\主城-雪地-20261110.png` 实跑 exit 0，输出 `State=TOWN_PAGE`、`TownTop=3`，证明路径改指开发目录后 dot-source 与字段读取均正常。本轮只动包外资产，`packages/` 内零改动，无需重跑 19 图回归（当日 v3 结果仍有效）。
+- 第二轮冒烟脚本清理（同日晚，commit `69a4137`）：删除 12 个过期/一次性脚本后，留存的 6 个 ps1 经 PowerShell Parser 语法扫描全部 `OK`；`probe-dump-fields-20261101.ps1 -Img 测试图片集\回归图片\主城-雪地-20261110.png` 实跑 exit 0，输出 `State=TOWN_PAGE`、`TownTop=3`，证明路径改指开发目录后 dot-source 与字段读取均正常。本轮只动包外资产，`packages/` 内零改动，无需重跑 19 图回归（当日 v3 结果仍有效）。
