@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.4.0**（2026-12-16）：包内文档不再写角色名、职业、等级和槽位归属，角色卡只留坐标；选角脚本删掉 OCR 判屏（scr1w/scr2w），改为重登后按机制翻页，新增 `-NoFlip` 由人工确认屏位。旧调用兼容。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.5.0**（2026-12-21）：新增主城顶栏体力数字脚本 wxstamnum 与 topbarstam OCR 任务（输出 STAMINA=当前/上限，读不出 exit 2）；wxgrind 结算判据收敛为 settlebtn OCR 单路径（#35），删除像素结算分支与 -SettleOcr 过渡开关；删除 TOWER_PAGE 塔页状态、wxnav-tower 塔链与已退役的 wxstam.ps1。日常刷图命令与主要输出值不变。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
