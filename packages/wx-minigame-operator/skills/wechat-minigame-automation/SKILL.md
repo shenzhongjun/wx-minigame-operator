@@ -100,7 +100,8 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 | 脚本 | 用途 | 关键参数 |
 |---|---|---|
-| `wxpreflight.ps1` / `wxstam.ps1` | 开局预检（档案齐全 + 要点）/ 体力读数（`LOW`<10 不可跑、`OK`≥10） | 无 / `-Pid2 -Mode` |
+| `wxpreflight.ps1` | 开局预检（档案齐全 + 要点） | 无 |
+| `wxstamnum.ps1` | 主城顶栏体力数字 OCR：单行输出 `STAMINA=当前/上限`（溢出值如 160/100 原样保留，不做上限校验），读不出 `STAMINA=UNKNOWN` 退出 2；仅主城无遮挡，支持 `-Img` 离线；区域固定走 `WxOcrTasks.topbarstam` | `-Pid2 -Img -RetryMax` |
 | `wxgrind.ps1` | **固化刷本循环（主力）**：状态判据统一走结算按钮/自动按钮 OCR（`settlebtn`，2026-12-19 扶正为唯一判据）+ GOLD 连续 3 次确认；像素判据与 `-SettleOcr` 开关已从本链删除 | `-Rounds -AutoRetry -SettleWaitSec` |
 | `wxprobe.ps1` | 状态探针 | `-Pid2 -Debug` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
