@@ -34,6 +34,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 - `.ps1` 落盘只验**改动的那个文件**：`scripts/devbom.ps1 -Path <文件>`。**全仓扫描只在发版前做一次**。
 - **新引入的英文函数名、新输出的英文值**（如函数 `Invoke-WxStaminaKind`、输出 `reason=TICKET`），同一轮写进 `开发文档/对照表-英文状态与术语中文说明-2026-11-01.md`，避免后续看不懂日志。
 - 涉钱/账号安全逻辑，先问用户再动。
+- 新建或改 `冒烟测试/脚本/` 下 ps1，头注三字段按 `references/coding-rules.md`「冒烟脚本头注」写齐（doccheck 自动查）。
 
 ### ③ 三道闸
 
