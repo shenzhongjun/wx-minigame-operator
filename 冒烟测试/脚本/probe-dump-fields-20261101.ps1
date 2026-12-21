@@ -1,4 +1,6 @@
 ﻿# 探针字段 dump（2026-11-01，诊断件，常驻）
+# 状态：进行中（常驻离线诊断件）
+# 复用：反复使用
 # 用途：对一张截图跑**全量**探针并打印全部计数字段（Settle/Gold/Stam、模板距离 distOn/distOff 等），
 #       用来定位“为什么判成了这个状态”。
 #       2026-12-19 注：TOWER_PAGE 已删，紫场景战斗/结算现在如实落 UNKNOWN，排查走 settlebtn OCR（见 Invoke-WxSettleProbe）。

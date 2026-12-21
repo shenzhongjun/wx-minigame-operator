@@ -1,4 +1,6 @@
 ﻿# 自动战斗按钮·白色像素包围盒扫描（2026-11-01，标定诊断用，常驻）
+# 状态：进行中（标定诊断工具）
+# 复用：反复使用
 # 用途：在指定窗口内找"白色像素（R,G,B 均 >170）"的包围盒与逐行分布，
 #       用来给 WX_BTN_X0/Y0/X1/Y1 重新标定——不靠目测，靠数像素。
 # 用法：powershell -ExecutionPolicy Bypass -File btn-bbox-20261101.ps1 -Img <png> [-ScanX0 170 -ScanY0 118 -ScanX1 300 -ScanY1 210]

@@ -1,4 +1,6 @@
 ﻿# 区域放大查看（2026-11-01，标定诊断用，常驻）
+# 状态：进行中（标定诊断工具）
+# 复用：反复使用
 # 用途：从一张截图里裁出指定设计坐标区域并放大 N 倍，用于目视核对"区域到底框到了什么"。
 #       与 probe-dump-fields 配合：前者看数值，后者看像素。
 # 用法：powershell -ExecutionPolicy Bypass -File crop-zoom-20261101.ps1 -Img <png> -X 196 -Y 143 -W 57 -H 45 -Scale 8

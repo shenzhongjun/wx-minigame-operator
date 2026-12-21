@@ -1,9 +1,11 @@
 ﻿# wxshotclean.ps1 — 清理「测试图片集\运行截图」里超过保留期的截图
+# 用途：清理「测试图片集\运行截图」里超过 5 天保留期的截图（回归图片/标定图片绝不碰）。
 # 规则（2026-11-02 用户定版）：运行截图只留最近 5 天；回归图片/ 与 标定图片/ 永久保留，本脚本绝不碰。
 # 用法：默认只列清单不删除；确认后加 -Apply 才真删。
 #   例：powershell -ExecutionPolicy Bypass -File wxshotclean.ps1
 #       powershell -ExecutionPolicy Bypass -File wxshotclean.ps1 -Apply
-# 状态：常驻维护工具（保留规则 2026-11-02 用户定版）；默认只列清单不删除，-Apply 才真删。
+# 状态：进行中（常驻维护工具；保留规则 2026-11-02 用户定版）
+# 复用：反复使用（默认只列清单不删除，-Apply 才真删）
 param(
     [int]$Days = 5,
     [switch]$Apply

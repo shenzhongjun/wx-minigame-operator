@@ -7,7 +7,8 @@
 # 做法：以常量位置 (194,142) 为中心，在 ±14px 内每 2px 试一次，用「白像素掩码 Jaccard 差」找最像的位置；
 #       同时打印常量位置下的 dist。dist 越小越像（<=0.60 才算命中）。
 # 只读。
-# 状态：常驻离线普查工具（2026-12-19 标注）；可对历史截图反复运行，不点击、不写文件。
+# 状态：进行中（常驻离线普查工具，2026-12-19 标注）
+# 复用：反复使用（只读普查，可对历史截图反复运行，不点击、不写文件）
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $pic = Join-Path $root '测试图片集'
