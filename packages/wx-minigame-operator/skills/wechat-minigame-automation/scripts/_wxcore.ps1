@@ -474,6 +474,70 @@ function Invoke-WxPopup {
     return (New-WxPopupResult -ExitCode $exitCode -Popup $cls -GoldBtn $goldBtn -OcrRaw $raw)
 }
 
+# ================= 金色画面二次复核（2026-12-26 新增，只读不点击）=================
+# 为什么要有它：Invoke-WxProbe 的 GOLD_DIALOG 只表示「金像素计数≥450」，
+#   金色卡片/角色翅膀光效/结算金框都能骗到它（回归样本「主城-金色提示框」金=555；
+#   2026-12-24 主城翅膀光效导致 wxcharsel 守卫误停）。本函数在**不改像素首判**的前提下
+#   做 OCR 复核，供 wxprobe 诊断输出与 wxcharsel 起点守卫复用；处置（点击/停机）仍归
+#   调用方与 Invoke-WxGoldGuard，本函数绝不点击。
+# IN : -Pid2 实时窗口 或 -Img 完整客户区截图（约束同 Invoke-WxPopup）
+# OUT: 对象字段：
+#   Verdict = FALSE_GOLD 像素假阳性：主城/选角 OCR 命中正常页面（即使原分类是 PACK/UNKNOWN），
+#             或无页面身份但 POPUP_NONE（装饰金框/光效，如结算叠金框）
+#           = POPUP      关键词铁证弹窗（IDLE/RELOGIN/EXTEND/REVIVE，最高优先），或页面未救回的 POPUP_PACK 真礼包
+#           = UNKNOWN    金钮与正文都读不懂、页面身份兜底也未命中（保守停，防漏过涉钱真弹窗）
+#   Cls=POPUP_* 原分类；Page=TOWN/CHARSEL/空；GoldBtn=金钮区像素；Raw=正文 OCR 原文；Err 非空=复核自身故障
+function New-WxGoldReviewResult {
+    param([string]$Verdict = "UNKNOWN", [string]$Cls = "POPUP_UNKNOWN", [string]$Page = "",
+          [int]$GoldBtn = 0, [string]$Raw = "", [string]$Err = "")
+    [pscustomobject]@{ Verdict = $Verdict; Cls = $Cls; Page = $Page; GoldBtn = $GoldBtn; Raw = $Raw; Err = $Err }
+}
+function Invoke-WxGoldReview {
+    param([int]$Pid2 = 0, [string]$Img = "")
+
+    $po = $null
+    try { $po = Invoke-WxPopup -Pid2 $Pid2 -Img $Img } catch { $po = $null }
+    if (-not $po -or "$($po.Err)" -ne "") {
+        return (New-WxGoldReviewResult -Verdict "UNKNOWN" -Cls "POPUP_UNKNOWN" -Err "popup classify failed: $($po.Err)")
+    }
+    $cls = "$($po.Popup)"
+    $goldBtn = 0; [int]::TryParse("$($po.GoldBtn)", [ref]$goldBtn) | Out-Null
+    $raw = "$($po.OcrRaw)"
+
+    # 1) 关键词铁证真弹窗最高优先：正文零容差读到 IDLE/RELOGIN/EXTEND/REVIVE。
+    #    挂机/复活弹窗是居中的框，可能遮不住主城顶部身份区，绝不能被下面的页面兜底放行。
+    if ($cls -in @("POPUP_IDLE", "POPUP_RELOGIN", "POPUP_EXTEND", "POPUP_REVIVE")) {
+        return (New-WxGoldReviewResult -Verdict "POPUP" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
+    }
+
+    # 2) 页面身份兜底（2026-12-26 六张回归图离线实测）：主城金色技能光效/左侧金任务条/右侧浮层
+    #    会把 GOLD 像素判据甚至 POPUP_PACK 表驱动都骗成「弹窗」（20261220 两张主城帧，Town 满票 4）；
+    #    而真模态弹窗（新手礼包/复活）遮住主城身份区，Town 命中=0。故 Town/charsel 命中即按假金放行，
+    #    对 PACK/UNKNOWN/NONE 一视同仁（此时 Cls 原样保留在结果里供日志追溯）。
+    $page = ""
+    $town = $null
+    try { $town = Test-WxTownPage -Pid2 $Pid2 -Img $Img } catch { $town = $null }
+    if ($town -and $town.IsTown) { $page = "TOWN" }
+    else {
+        $ch = $null
+        try { $ch = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task charsel } catch { $ch = $null }
+        if ($ch -and -not $ch.Err -and $ch.Hit) { $page = "CHARSEL" }
+    }
+    if ($page -ne "") {
+        return (New-WxGoldReviewResult -Verdict "FALSE_GOLD" -Cls $cls -Page $page -GoldBtn $goldBtn -Raw $raw)
+    }
+
+    # 3) 无页面身份且金钮守卫带无货（<400，分类器未扫正文）：装饰金框/光效，如结算页叠金框。
+    if ($cls -eq "POPUP_NONE") {
+        return (New-WxGoldReviewResult -Verdict "FALSE_GOLD" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
+    }
+    # 4) 页面没救回的 PACK = 真礼包弹窗（主城身份区已被遮住）；其余 UNKNOWN 保守停机（防漏涉钱弹窗）。
+    if ($cls -eq "POPUP_PACK") {
+        return (New-WxGoldReviewResult -Verdict "POPUP" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
+    }
+    return (New-WxGoldReviewResult -Verdict "UNKNOWN" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
+}
+
 # ============ 冥渊邀请函弹窗身份判定（2026-11-15 标定）============
 # IN : 窗口在前台（或 -Img 传完整客户区截图），画面任意
 # OUT: Hit=标题行读到「邀请函」/ Raw=识别原文 / Err=抓图或 OCR 失败
@@ -727,6 +791,16 @@ $script:WxOcrTasks = @{
     #   离线同图 OCR 结果恒定，重读无意义；实时路径由 wxstamnum 重新抓帧重读（默认再试 2 次）。
     #   适用范围：仅主城且顶栏无遮挡；体力弹窗、选角页、战斗、结算页此区没有数字，读空属正常。
     topbarstam = @{ x0 = 322; y0 = 94; x1 = 398; y1 = 124; kind = 'raw'; f = 8 }
+    # 深渊（冥渊）超时空页身份（2026-12-26 标定，同日借 2026-11-08 六卡标定图修正覆盖范围）：
+    #   读左下描述区金色标题「超时空」（世界地图→冥渊后到达的「剧情关卡-超时空」页；
+    #   同页左侧选中页签也有「超时空」，本框只取底部描述标题，不取页签）。
+    #   用途：深渊链「世界地图→冥渊」到达确认——HIT 才继续后续点击，替代人工截图核对过渡（冥渊导航过渡可 >2.5s）。
+    #   区域＝文字亮核 bbox(245,589)-(314,609) 四边留余量；F=8 离线+实时均干净读出。
+    #   覆盖范围（实测修正）：开启冥渊【前】（右下蓝钮「开启冥渊」、冥渊入口-1~6 卡）与开启【后】
+    #     （右下红「冥渊模式」、冥渊入口/炎/森/冰/暗六张魔域卡）是同一页壳，左下标题与描述两态完全相同，
+    #     故本任务两态都 HIT，**不能区分是否已开启冥渊**；开启状态确认需另建右下按钮文字判据。
+    #   弹窗压屏时此区读空属预期，先归 wxpopup 处置弹窗，不要据此乱点。
+    chaostime = @{ x0 = 238; y0 = 584; x1 = 321; y1 = 614; kind = 'kw'; kw = '超时空'; minhit = 2; f = 8 }
 }
 
 function New-WxOcrResult {

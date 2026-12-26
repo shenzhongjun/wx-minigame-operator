@@ -83,7 +83,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 | 状态 | 动作 |
 |---|---|
-| `GOLD_DIALOG` | 先 `wxpopup` 分类再决定（红线见专家包） |
+| `GOLD_DIALOG` | 先看 `wxprobe` 全量输出的 `GOLD_REVIEW=` 行再动：`FALSE_GOLD`=金色光效/卡片/金框误报，按页面继续；`POPUP`=真弹窗，按 `wxpopup` 分类处置（红线见专家包）；`UNKNOWN`=保守停手截图。`wxcharsel` 起点守卫已自动做这套复核：主城/选角假金直接放行、挂机弹窗自动点确定，其余真弹窗/未知仍停机 |
 | `STAMINA_POP` | 看输出里的 `reason=` 再动（含义见 `features/dungeon-runs.md`「exit 5 三种」）；`UNKNOWN` 保守停 |
 | `SETTLE_PAGE` | 点「再来一次」 |
 | `AUTO_ON` | 勿点 |
@@ -102,10 +102,11 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxpreflight.ps1` | 开局预检（档案齐全 + 要点） | 无 |
 | `wxstamnum.ps1` | 主城顶栏体力数字 OCR：单行输出 `STAMINA=当前/上限`（溢出值如 160/100 原样保留，不做上限校验），读不出 `STAMINA=UNKNOWN` 退出 2；仅主城无遮挡，支持 `-Img` 离线；区域固定走 `WxOcrTasks.topbarstam` | `-Pid2 -Img -RetryMax` |
 | `wxgrind.ps1` | **固化刷本循环（主力）**：状态判据统一走结算按钮/自动按钮 OCR（`settlebtn`，2026-12-19 扶正为唯一判据）+ GOLD 连续 3 次确认；像素判据与 `-SettleOcr` 开关已从本链删除 | `-Rounds -AutoRetry -SettleWaitSec` |
-| `wxprobe.ps1` | 状态探针 | `-Pid2 -Debug` |
+| `wxabyss.ps1` | **进深渊（冥渊）导航链（2026-12-26 新增，已单次实机走通）**：主城 → 世界地图 → 冥渊 → OCR 轮询 `chaostime` 确认超时空页 → 开启冥渊 → `-Card` 选六卡之一（默认 `dark` 暗之魔域-3）→ 关卡详情弹窗开始战斗 → **链尾 `auto` 立即委托 wxautoensure 开自动并复验 `AUTO_ENSURED`**（失败 exit 3）；DONE 时首场自动已开，刷本循环再接 `wxgrind`（第二场起归它保自动） | `-Pid2 -Card entrance3/flame/forest/entrance6/ice/dark -ChaosWaitSec -GapSec` |
+| `wxprobe.ps1` | 状态探针；全量模式遇 `GOLD_DIALOG` 自动附 `GOLD_REVIEW=` 复核行（只读 OCR 分类，`-Img` 离线可用；`-Quick` 不附） | `-Pid2 -Img -Debug -Quick` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
 | `wxrelogin.ps1` | **重登链（登录唯一入口）**：礼包先清场 → 金弹窗分类处置 → server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 确认主城 | `-Char -TownTimeoutSec -AssumeGold` |
-| `wxcharsel.ps1` | **选角专职**：自适应进选角页 → 幂等双击目标卡（不判屏；重登场景按机制自动翻页，其余场景人工确认屏幕后加 `-NoFlip`）；`-StartGame` 进游戏并确认主城 | `-Char 1..7 [-NoFlip] -StartGame` |
+| `wxcharsel.ps1` | **选角专职**：起点守卫内置金色复核（假金按主城/选角自动放行、挂机弹窗自动点确定，真弹窗/未知仍 exit 9/7）→ 自适应进选角页 → 幂等双击目标卡（不判屏；重登场景按机制自动翻页，其余场景人工确认屏幕后加 `-NoFlip`）；`-StartGame` 进游戏并确认主城 | `-Char 1..7 [-NoFlip] -StartGame -SkipGuard` |
 | `wxclaim.ps1` | 商城每日免费领取链（先羽毛、后补位体力，同卡位两次点击）：每段 OCR 认「恭喜获得」领奖窗，关窗走 `_wxflow.Invoke-WxBlankClose` 并复验；任一段失败带 stage 段号停手，不盲点；末尾返回键点 1 次 + `Test-WxTownPage` 复验主城，未确认截 `claim_town_fail.png` 并 exit 9 | `-Pid2 -PopupWaitSec -GapSec` |
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回（X 与返回各固定 1 次，不循环）；B 段 pagetitle 确认公会页、末尾 `Test-WxTownPage` 复验主城，失败截图 exit 9；不做起点守卫、不做档位灰化断言、无 `-Img`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign` |
 | `wxbaoku.ps1` | **金银宝库每日扫荡链**：主城 → 冒险 → 副本 → 金银宝库卡 → 扫荡最高通关；OCR 认扫荡奖励「恭喜获得」窗，关窗走共享 `Invoke-WxBlankClose` 并复验，再点返回键 ×2（**第 1 击关宝库详情界面、第 2 击才是真正返回主城**）；第 2 击后用 `Test-WxTownPage` 复验主城，确认后才 DONE，未确认截 `baoku_town_fail.png` 并 exit 9；关窗读不到提示即 exit 2 不盲点。2026-12-26 离线十图 + 三轮实机通过 | `-Pid2 -PopupWaitSec -GapSec` |

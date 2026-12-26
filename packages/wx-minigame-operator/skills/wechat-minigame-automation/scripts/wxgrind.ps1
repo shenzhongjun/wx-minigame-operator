@@ -168,10 +168,11 @@ for ($i = 1; $i -le $Rounds; $i++) {
         if (-not $rc.Auto -and $AutoRetry) { Write-Host "retry autoscan failed, fallback fixed ($($rc.X),$($rc.Y))" }
         "round ${i}: click retry (attempt $attempt/$RetryAttempts, target=$($rc.X),$($rc.Y)$(if ($rc.Auto) { ' (auto)' } else { '' }))"
         Invoke-Click "$($rc.X):$($rc.Y):800" | Out-Null
-        $t = 0; $st = Get-JudgeState; $popTries = 0
+        $t = 0; $st = Get-JudgeState; $popTries = 0; $goldTries = 0
         while (($enterOk -notcontains $st) -and ($t -lt $EnterWaitSec)) {
             # 2026-11-08 14:00：同段1——先裁定是不是「资源道具说明」，是就关掉接着等，不是才停。
             if ($st -eq "STAMINA_POP") {
+                $goldTries = 0
                 $popTries++
                 $rsEnter = Resolve-WxStaminaStop -Pid2 $Pid2 -Attempt $popTries
                 if ($rsEnter.Action -eq "CONTINUE") {
@@ -183,6 +184,22 @@ for ($i = 1; $i -le $Rounds; $i++) {
                 if ($rsEnter.Reason -eq "ERR") { "STOP: stamina verdict failed (dismiss/probe error) reason=ERR err=[$($rsEnter.Err)]"; exit 9 }
                 "STOP: stamina popup, ocr unconfirmed reason=$($rsEnter.Reason) ocr=[$($rsEnter.Raw)] err=[$($rsEnter.Err)]"; exit 5
             }
+            # 2026-12-26：进图等待段补金色复核（连续 3 次，阈值与 Wait-WxState 一致）。
+            #   SettleProbe 的 Quick 前置会把金色技能/翅膀特效报成 GOLD_DIALOG；三连后交单源
+            #   Invoke-WxGoldGuard 做 OCR 分类：NONE=假金/点击未生效、OK=挂机弹窗已确定 → 清零继续；
+            #   LOGIN=被踢登录页 exit 7；STOP=顶号/未知/未授权复活 → exit 6。本段不授权复活。
+            if ($st -eq "GOLD_DIALOG") {
+                $goldTries++
+                if ($goldTries -ge 3) {
+                    $ggEnter = Invoke-WxGoldGuard -Pid2 $Pid2 -VerifyLogin
+                    "round ${i}: enter-wait gold guard -> verdict=$($ggEnter.Verdict) cls=$($ggEnter.Cls)$(if ($ggEnter.Err) { " err=$($ggEnter.Err)" })"
+                    if ($ggEnter.Verdict -eq "LOGIN") { "STOP: kicked to login page during enter wait (exit 7)"; exit 7 }
+                    if ($ggEnter.Verdict -eq "STOP") { "STOP: persistent gold dialog during enter wait, cls=$($ggEnter.Cls)"; exit 6 }
+                    $goldTries = 0
+                }
+                Start-Sleep -Seconds 1; $t += 1; $st = Get-JudgeState; continue
+            }
+            $goldTries = 0
             Start-Sleep -Seconds 1; $t += 1; $st = Get-JudgeState
         }
         if ($enterOk -contains $st) { $entered = $true; break }

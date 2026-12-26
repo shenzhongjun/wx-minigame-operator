@@ -18,6 +18,8 @@
 → 立即 wxautoensure → wxgrind 探针「再来一次」循环
 ```
 
+**固化入口 `wxabyss.ps1`（2026-12-26 新增，暗之魔域单次实机走通：CHAOS HIT、链尾 auto 3.6s `AUTO_ENSURED`）**：从主城一条命令走到开自动——世界地图 → 冥渊 → 轮询 `chaostime`（`-ChaosWaitSec` 默认 15s）确认超时空页 → 开启冥渊 → `-Card` 选卡（`entrance3` / `flame` / `forest` / `entrance6` / `ice` / `dark`，默认 `dark`＝暗之魔域-3）→ 开始战斗 → 链尾 `auto` 在同一进程链立即调 `wxautoensure` 开自动并复验，读到 `AUTO_ENSURED` 才 exit 0（开不起来 exit 3）。**第一场的自动由 wxabyss 负责**；随后接 `wxgrind.ps1 -AutoRetry` 跑「再来一次」循环，第二场起的自动归 wxgrind 每轮 ensure。已知边界：`chaostime` 在开启冥渊前后都 HIT（同一页壳，区分不了开启与否）；「开启 → 六卡网格切换」「卡片 → 关卡详情弹窗」两段目前是固定 `-GapSec`（默认 1.5s）等待，慢转场若点空/点错，按熔断纪律停手截图，不自行加延时硬试；exit 0 代表点击与开自动都成功，但若体力/门票弹窗在点开始战斗后拦住入场，仍由 wxgrind 的资源分流 exit 5/2 裁定。
+
 流程特有注意事项：
 
 - 时长基准：多房间约 45~55s/场（血量每场开始回满，机制见 game-mechanics.md）；拿不准宁可多等 3~5s。
