@@ -231,3 +231,109 @@ function Wait-WxState {
     }
     return (New-WxWaitResult -Result "OK" -State $st)
 }
+
+# ================= blankclose 关窗状态机（2026-12-26 从 wxclaim / wxbaoku / wxblankclose 三处收敛）=================
+# 唯一职责：OCR 读底部「点击空白处关闭」提示 → 命中才点提示带中心（blankclose 任务区域中心，
+#           坐标唯一出处 WxOcrTasks.blankclose）→ 复读确认提示消失。读不到绝不盲点。
+# 契约：同本文件其它函数——只返回结果对象、不打印裸字符串；输出行由各薄壳自己格式化。
+# 参数：
+#   -Pid2    游戏窗口 pid（实机）
+#   -Img     离线归一化截图；非空时只识别、绝不点击（等价自动 -NoClick，保留 wxblankclose -Img 旧行为）
+#   -WaitSec >0：时限内每 800ms 轮询一次（claim/baoku 领奖窗用，默认由调用方传 5）；
+#            0：只识别一次（wxblankclose 薄壳旧行为）
+#   -NoClick 只判不点（实机干跑）
+#   -Tag     调用方段标记（stage1/stage2/reward），原样放进结果供薄壳打印
+#   -Debug   透传 Invoke-WxOcr -Debug，DebugLine 原样回传
+# Result.Status：
+#   CLOSED      命中→已点→复验提示消失（ExitCode 0）
+#   DRYRUN      命中但 -Img/-NoClick，未点击（ExitCode 0）
+#   MISS        时限内/单次未读到提示（ExitCode 2，未点击）
+#   STILL       点了但复验仍命中（ExitCode 9，需人工核对）
+#   UNAVAILABLE OCR 引擎不可用（ExitCode 7，环境问题）
+#   ERR         OCR 或点击返回错误（ExitCode 取底层码）
+function New-WxBlankCloseResult {
+    param(
+        [string]$Status = "",
+        [int]$ExitCode = 0,
+        [string]$Tag = "",
+        [string]$Raw = "",
+        [string]$VerifyRaw = "",
+        [string]$Err = "",
+        [string]$DebugLine = "",
+        [object[]]$Log = @(),
+        [int]$ClickX = 0,
+        [int]$ClickY = 0
+    )
+    [pscustomobject]@{
+        Status    = $Status
+        ExitCode  = $ExitCode
+        Tag       = $Tag
+        Raw       = $Raw
+        VerifyRaw = $VerifyRaw
+        Err       = $Err
+        DebugLine = $DebugLine
+        Log       = $Log
+        ClickX    = $ClickX
+        ClickY    = $ClickY
+    }
+}
+
+function Invoke-WxBlankClose {
+    param(
+        [int]$Pid2 = 0,
+        [string]$Img = "",
+        [int]$WaitSec = 0,
+        [switch]$NoClick,
+        [string]$Tag = "",
+        [switch]$Debug
+    )
+
+    # 关闭点＝OCR 任务区域中心（与 coords.md 通用点 (575,633) 同源；禁止在调用方另写固定坐标）
+    $bcTask = $script:WxOcrTasks['blankclose']
+    $bx = [int](($bcTask.x0 + $bcTask.x1) / 2)
+    $by = [int](($bcTask.y0 + $bcTask.y1) / 2)
+
+    # ---- 识别（WaitSec>0 走 deadline 轮询；OCR 错误/引擎不可用/命中立即跳出）----
+    $ocr = $null
+    if ($WaitSec -gt 0) {
+        $deadline = (Get-Date).AddSeconds($WaitSec)
+        do {
+            $ocr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task 'blankclose' -Debug:$Debug
+            if ($ocr.Err -or $ocr.Kind -eq 'unavailable' -or $ocr.Hit) { break }
+            Start-Sleep -Milliseconds 800
+        } while ((Get-Date) -lt $deadline)
+    }
+    else {
+        $ocr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task 'blankclose' -Debug:$Debug
+    }
+
+    if ($ocr.Err) {
+        return (New-WxBlankCloseResult -Status 'ERR' -ExitCode $ocr.ExitCode -Tag $Tag -Raw "$($ocr.Raw)" -Err "$($ocr.Err)" -DebugLine "$($ocr.DebugLine)" -ClickX $bx -ClickY $by)
+    }
+    if ($ocr.Kind -eq 'unavailable') {
+        return (New-WxBlankCloseResult -Status 'UNAVAILABLE' -ExitCode 7 -Tag $Tag -Raw "$($ocr.Raw)" -DebugLine "$($ocr.DebugLine)" -ClickX $bx -ClickY $by)
+    }
+    if (-not $ocr.Hit) {
+        return (New-WxBlankCloseResult -Status 'MISS' -ExitCode 2 -Tag $Tag -Raw "$($ocr.Raw)" -DebugLine "$($ocr.DebugLine)" -ClickX $bx -ClickY $by)
+    }
+
+    # ---- 命中但只判不点（离线图 / -NoClick）----
+    if ($Img -ne "" -or $NoClick) {
+        return (New-WxBlankCloseResult -Status 'DRYRUN' -ExitCode 0 -Tag $Tag -Raw "$($ocr.Raw)" -DebugLine "$($ocr.DebugLine)" -ClickX $bx -ClickY $by)
+    }
+
+    # ---- 点击提示带中心（点击后等 700ms 沿用原三条链参数）----
+    $close = Invoke-WxClick -Pid2 $Pid2 -Steps "${bx}:${by}:700"
+    if ($close.Err -or $close.ExitCode -ne 0) {
+        return (New-WxBlankCloseResult -Status 'ERR' -ExitCode $close.ExitCode -Tag $Tag -Raw "$($ocr.Raw)" -Err "$($close.Err)" -Log @($close.Log) -DebugLine "$($ocr.DebugLine)" -ClickX $bx -ClickY $by)
+    }
+
+    # ---- 复验：再读一次，仍命中＝没关掉（点后等 600ms 沿用原参数）----
+    Start-Sleep -Milliseconds 600
+    $verify = Invoke-WxOcr -Pid2 $Pid2 -Task 'blankclose'
+    if ($verify.Hit) {
+        return (New-WxBlankCloseResult -Status 'STILL' -ExitCode 9 -Tag $Tag -Raw "$($ocr.Raw)" -VerifyRaw "$($verify.Raw)" -Log @($close.Log) -ClickX $bx -ClickY $by)
+    }
+
+    return (New-WxBlankCloseResult -Status 'CLOSED' -ExitCode 0 -Tag $Tag -Raw "$($ocr.Raw)" -VerifyRaw "$($verify.Raw)" -Log @($close.Log) -ClickX $bx -ClickY $by)
+}
