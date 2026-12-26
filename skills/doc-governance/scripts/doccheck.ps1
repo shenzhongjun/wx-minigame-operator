@@ -143,10 +143,10 @@ foreach ($rule in $eventRules) {
   }
 }
 
-# --- 6. 运行截图超 5 天保留期（测试图片集/回归清单.md 八、规范；被引用的标定/回归素材跳过，与 wxshotclean 同口径，2026-11-06 加）---
+# --- 6. 运行截图超 15 天保留期（被引用的标定/回归素材跳过，与 wxshotclean -Days 默认同口径；2026-11-06 加，2026-12-26 由 5 天改 15 天）---
 $runDir = Join-Path $Root '测试图片集\运行截图'
 if (Test-Path $runDir) {
-  $limit = (Get-Date).AddDays(-5)
+  $limit = (Get-Date).AddDays(-15)
   $oldShots = @(Get-ChildItem -LiteralPath $runDir -File | Where-Object { $_.LastWriteTime -lt $limit })
   if ($oldShots.Count -gt 0) {
     $refText = ''
@@ -156,7 +156,7 @@ if (Test-Path $runDir) {
     }
     foreach ($f in $oldShots) {
       if ($refText.Contains($f.Name)) { continue }
-      Add-Issue ('测试图片集/运行截图/' + $f.Name) ('超 5 天保留期（' + $f.LastWriteTime.ToString('yyyy-MM-dd') + '）') '跑 wxshotclean.ps1 -Apply 清理'
+      Add-Issue ('测试图片集/运行截图/' + $f.Name) ('超 15 天保留期（' + $f.LastWriteTime.ToString('yyyy-MM-dd') + '）') '跑 wxshotclean.ps1 -Apply 清理'
     }
   }
 }

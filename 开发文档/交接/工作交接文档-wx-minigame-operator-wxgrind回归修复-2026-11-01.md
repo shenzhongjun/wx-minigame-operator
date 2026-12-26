@@ -27,7 +27,7 @@
 
 ### 2. 反短路冒烟件（本轮最有复用价值的新资产）
 
-`冒烟测试\脚本\realprobe-waitwxstate-20261101.ps1`，故意**不传 `-Probe`**，强制走真实接线。
+`realprobe-waitwxstate-20261101.ps1`，故意**不传 `-Probe`**，强制走真实接线。
 - 判别器设计：**假 pid 999999 → 必须 `Result=ERR`**。ERR 只能来自 `$r.Err`，即第 97 行真的执行且拿到返回对象；闭包若再坏，`$r` 恒空 → 退化成 `TIMEOUT`。两种结果一刀切可分，不依赖游戏画面。
 - 附带断言：真 pid 下 `State` 非空、环境里无 `CommandNotFound / 无法识别`。
 
@@ -99,8 +99,8 @@
 
 | 文件 | 用途 |
 |---|---|
-| `冒烟测试\脚本\realprobe-waitwxstate-20261101.ps1` | **反短路用例（7 条）**：A 假pid→ERR（验真实调用行执行）、B 真pid 走真实探针、C 真实深探走 server OCR。全部**不注入 `-Probe`** |
-| `冒烟测试\脚本\waitwxstate-unit-20261101.ps1` | 状态机离线单测，**10 条**（含 v1.1.26 新增的「GOLD/STAMINA 交替不误触」，该项修复前必 FAIL） |
+| `realprobe-waitwxstate-20261101.ps1` | **反短路用例（7 条）**：A 假pid→ERR（验真实调用行执行）、B 真pid 走真实探针、C 真实深探走 server OCR。全部**不注入 `-Probe`** |
+| `waitwxstate-unit-20261101.ps1` | 状态机离线单测，**10 条**（含 v1.1.26 新增的「GOLD/STAMINA 交替不误触」，该项修复前必 FAIL） |
 | 开发文档 §7.1 | 发版闸门「离线覆盖 ≠ 实机覆盖」5 条 |
 | 包内 `incidents.md` 事件23 | 索引 + 两条可复用规则 |
 
