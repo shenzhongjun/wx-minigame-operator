@@ -39,6 +39,8 @@
 
 （各步坐标见 coords.md：开始游戏/冒险/副本/远古副本/堕落圣殿/开始战斗各行。）
 
+**固化入口 `wxtemple.ps1`（2026-12-28 新增，仿 wxabyss，待实机验收）**：从主城一条命令走到开自动——冒险 → 副本 → 远古副本 → `-Dungeon` 选卡（`temple` 堕落圣殿·默认 / `empire` 帝国试验场 / `ruins` 暗精灵遗迹）→ 轮询 `dungeontitle`（弹窗中上方标题行原文，`-PopupWaitSec` 默认 10s）比对目标副本名命中才继续 → 开始战斗 → 链尾 `auto` 同进程立即调 `wxautoensure` 开自动并复验，读到 `AUTO_ENSURED` 才 exit 0（开不起来 exit 3）。弹窗标题对不上或没读到时截 `dungeon_popup_timeout.png`、打 `DUNGEON_ENTER=FAIL reason=POPUP_TIMEOUT` 并 exit 2（未点开始战斗、未消耗体力）。点击间隔统一 `-GapSec`（默认 1.5s），每个坐标只点一次；**第一场的自动由 wxtemple 负责**，随后接 `wxgrind.ps1 -AutoRetry` 连刷（三张远古图都是冒险图，两栏结算）。
+
 - 单房间 35~60s（**角色1/2 伤害高实际 ~30s/场**，2026-10-24 用户指示等待基准降为 30s；角色3/4 伤害待实测后再定）。
 - 每天第一把免费（仅远古副本，机制见 game-mechanics.md）；体力不足点开始战斗只弹「体力 数量:N」。
 - 结算按钮定位=通用法（coords.md「结算页两种版式」；按钮竖排，冒险图两栏 / 普通图三栏，见 game-mechanics.md「分类按入口二分」）；固化循环用 `wxgrind.ps1`（统一判定确认 + 可选自动扫描）。
@@ -54,6 +56,8 @@
 ```
 
 （坐标见 coords.md：冒险/副本/邦庄航路/小队突击/开始游戏各行。）
+
+**固化入口 `wxhanglu.ps1`（2026-12-28 新增，仿 wxabyss / wxtemple，待实机验收）**：从主城一条命令走到开自动——冒险 → 副本 → 邦庄航路 → 小队突击 → 轮询 `squadtitle`（弹窗中上方标题行原文，`-PopupWaitSec` 默认 10s）比对「小队突击」（容 2 字）命中才继续 → 弹窗「开始游戏」→ 链尾 `auto` 同进程立即调 `wxautoensure` 开自动并复验，读到 `AUTO_ENSURED` 才 exit 0（开不起来 exit 3）。弹窗标题没读到或读错时截 `hanglu_popup_timeout.png`、打 `HANGLU_ENTER=FAIL reason=POPUP_TIMEOUT` 并 exit 2（未点开始游戏、未消耗体力）。点击间隔统一 `-GapSec`（默认 1.5s），每个坐标只点一次，弹窗空位（+号）不加队友；**第一场的自动由 wxhanglu 负责**，随后接 `wxgrind.ps1 -AutoRetry` 连刷（航路是冒险图，两栏结算）。
 
 - 一场消耗 10 体力（见 game-mechanics.md），单房间 40~55s；小队突击弹窗空位（+号）可不加队友。
 - 判定注意：航路场景绿色毒雾特效会污染体力弹窗判定（`RESOURCE:STAMINA_POP` 像素门槛已调高到绿字区 ≥60，且要连续 3 次确认才交 `Resolve-WxStaminaStop` 裁定）。

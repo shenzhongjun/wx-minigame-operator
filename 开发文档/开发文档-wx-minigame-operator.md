@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.6.0**（2026-12-28）：画面判定/弹窗处置/等待三收束（`Invoke-WxScreenJudge` / `Invoke-WxPopupGuard` / `Wait-WxState`，金色只当门）；`wxcharsel` 支持 1~8 号（不判屏，滚轮往上滚 3 下回第一屏 → 5~8 号点 (139,536) 翻页 → 幂等双击卡，新增 `-ScrollNotches`）。日常刷图命令与主要输出值不变。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.7.0**（2026-12-28）：新增两个进本脚本——`wxtemple.ps1` 进远古副本（`-Dungeon temple|empire|ruins` 三选一，OCR `dungeontitle` 读弹窗标题、容 2 字）、`wxhanglu.ps1` 进邦庄航路（小队突击弹窗 OCR `squadtitle`、容 2 字），均链尾 `auto` 开自动；新增 OCR 任务 `dungeontitle`/`squadtitle`。既有命令与输出不变。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
