@@ -1,15 +1,16 @@
-﻿param([int]$Char = 0, [int]$Pid2 = 0, [switch]$StartGame, [switch]$Perf, [switch]$SkipGuard, [switch]$NoFlip, [int]$DragDist = 320)
+﻿param([int]$Char = 0, [int]$Pid2 = 0, [switch]$StartGame, [switch]$Perf, [switch]$SkipGuard, [switch]$NoFlip, [int]$ScrollNotches = 3)
 # 选角专职脚本（2026-10-27 用户定版拆分；2026-10-31 晚重构等待策略；2026-12-28 支持 1~8 号）
 # 流程：状态守卫 → 起始态自适应进选角页（主城点「选角」/已在选角页直进，其余 STOP）
-#       → 归位：往上拖动 3 下（不判屏，把列表刷回第一屏）→ Char 5~8 点翻页 (139,536) 切到第二屏
-#       → 幂等双击目标卡 → -StartGame 时点开始游戏(1018,634) 并轮询 Test-WxTownPage 确认主城；默认停在选角页
+#       → 归位：鼠标放 (570,400) 滚轮往上滚 3 下（不判屏，把列表刷回第一屏；格数 -ScrollNotches 默认 3）
+#       → Char 5~8 点翻页 (139,536) 切到第二屏 → 幂等双击目标卡
+#       → -StartGame 时点开始游戏(1018,634) 并轮询 Test-WxTownPage 确认主城；默认停在选角页
 # 卡表（唯一权威，坐标语言 1138x708）：
 #   1(138,342) 2(421,342) 3(704,340) 4(987,340)   第一屏
 #   5(138,370) 6(421,370) 7(704,370) 8(987,370)   第二屏（行 y=370，比第一屏低 28px）
 #   翻页：点 (139,536) 与点下排名字条等效（第一屏→第二屏）；不判屏，也不做第二屏→第一屏的翻页按钮。
-#   归位：每次进场固定往上拖动 3 下（默认起点 (569,610)，拖动距离 -DragDist 默认 320 设计 px，
-#         即终点 (569, 610-320)=(569,290)）；第一屏上多拖不动，幂等，所以不用先判屏。
-# -NoFlip：调用方已人工把目标卡摆到当前屏，跳过归位拖动和翻页，直接双击卡。
+#   归位：每次进场固定滚轮往上滚 3 下（鼠标位置 (570,400)，每下 120=向上滚一格；第一屏上多滚不动，
+#         幂等，所以不用先判屏）。不再用鼠标拖动（2026-12-28 用户定版：用滚轮）。
+# -NoFlip：调用方已人工把目标卡摆到当前屏，跳过归位滚轮和翻页，直接双击卡。
 # 判据：选角页=wxocr charsel；主城=探针 TOWN_PAGE（底层 Test-WxTownPage 身份区 OCR）。
 # OCR 判不了选中态（金框描边）——选卡靠幂等双击（用户定版，勿再提选中态验证）。
 # 前台/最小窗口守卫由 wxclick/wxocr 内置（Confirm-WxForeground / Test-WxMinClientW）。
@@ -29,7 +30,7 @@ $T0 = Get-Date
 function TS { if ($Perf) { return " t=$([int]((Get-Date) - $T0).TotalSeconds)s" } return "" }
 
 if ($Char -lt 1 -or $Char -gt 8) { "ERR: Char must be 1-8"; exit 1 }
-if ($DragDist -lt 50 -or $DragDist -gt 500) { "ERR: DragDist must be 50-500 (design px)"; exit 1 }
+if ($ScrollNotches -lt 1 -or $ScrollNotches -gt 20) { "ERR: ScrollNotches must be 1-20"; exit 1 }
 $card = @{ 1 = "138:342"; 2 = "421:342"; 3 = "704:340"; 4 = "987:340"; 5 = "138:370"; 6 = "421:370"; 7 = "704:370"; 8 = "987:370" }
 
 function Invoke-Click([string]$steps) {
@@ -38,38 +39,25 @@ function Invoke-Click([string]$steps) {
     if ($r.Err) { Write-Host "click ERR: $($r.Err)"; return }
     foreach ($l in $r.Log) { if ($l -ne 'DONE') { Write-Host "$l" } }
 }
-function Invoke-SwipeUp([int]$Dist) {
-    # 归位拖动（纯鼠标手势）：设计坐标 (569,610) 按下左键 → 分 12 段上移到 (569, 610-Dist) → 抬起。
+function Invoke-WheelUp([int]$Notches) {
+    # 归位滚轮：鼠标移到设计坐标 (570,400)（同 wxscroll 默认点），轮子往上滚 $Notches 格（每格 120，中间隔 250ms）。
     # 前台/最小窗守卫同 Invoke-WxClick（失败原因写 Write-Host，不污染返回值）；返回 $true/$false。
     $h = Find-GameWindow -Pid2 $Pid2
-    if ($h -eq [IntPtr]::Zero) { Write-Host "drag ERR: window not found (pid=$Pid2)"; return $false }
+    if ($h -eq [IntPtr]::Zero) { Write-Host "wheel ERR: window not found (pid=$Pid2)"; return $false }
     [WXCommon]::SetForegroundWindow($h) | Out-Null
     Start-Sleep -Milliseconds 350
-    if (-not (Confirm-WxForeground $h)) { Write-Host "drag ERR: game not foreground，拒绝拖动"; return $false }
+    if (-not (Confirm-WxForeground $h)) { Write-Host "wheel ERR: game not foreground，拒绝滚轮"; return $false }
     $geo = Get-ClientGeometry $h
-    if (-not (Test-WxMinClientW $geo.W)) { Write-Host "drag ERR: window too small ($($geo.W)x$($geo.H))，拒绝拖动"; return $false }
-    $p1 = ConvertTo-ScreenPoint $geo 569 610
-    $p2 = ConvertTo-ScreenPoint $geo 569 (610 - $Dist)
-    $ok = $false
-    try {
-        [WXCommon]::SetCursorPos($p1.X, $p1.Y) | Out-Null
-        Start-Sleep -Milliseconds 120
-        [WXCommon]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)   # 左键按下
-        Start-Sleep -Milliseconds 60
-        $swipeSteps = 12
-        for ($si = 1; $si -le $swipeSteps; $si++) {
-            $cx = [int]($p1.X + ($p2.X - $p1.X) * $si / $swipeSteps)
-            $cy = [int]($p1.Y + ($p2.Y - $p1.Y) * $si / $swipeSteps)
-            [WXCommon]::SetCursorPos($cx, $cy) | Out-Null
-            Start-Sleep -Milliseconds 25
-        }
-        Start-Sleep -Milliseconds 60
-        $ok = $true
-    } finally {
-        [WXCommon]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)   # 左键抬起（异常也要抬，避免卡住按键）
+    if (-not (Test-WxMinClientW $geo.W)) { Write-Host "wheel ERR: window too small ($($geo.W)x$($geo.H))，拒绝滚轮"; return $false }
+    $p = ConvertTo-ScreenPoint $geo 570 400
+    [WXCommon]::SetCursorPos($p.X, $p.Y) | Out-Null
+    Start-Sleep -Milliseconds 250
+    for ($wi = 1; $wi -le $Notches; $wi++) {
+        [WXCommon]::mouse_event(0x0800, 0, 0, [uint32]120, [UIntPtr]::Zero)   # 向上滚一格
+        Start-Sleep -Milliseconds 250
     }
-    if ($ok) { Write-Host "drag up 569,610 -> 569,$(610 - $Dist) screen $($p1.X),$($p1.Y) -> $($p2.X),$($p2.Y)" }
-    return $ok
+    Write-Host "wheel up x$Notches at design 570,400 (screen $($p.X),$($p.Y))"
+    return $true
 }
 
 function Test-OcrTask([string]$task) {
@@ -139,14 +127,12 @@ if ($SkipGuard) {
     "charsel confirmed$(TS)"
 }
 # ---- 归位 + 翻页（不判屏，2026-12-28 定版）----
-# 归位：固定往上拖动 3 下回第一屏（从第二屏也能拖回去；已在第一屏多拖不动，幂等），不管当前停在哪一屏。
+# 归位：固定滚轮往上滚 3 下回第一屏（从第二屏也能滚回去；已在第一屏多滚不动，幂等），不管当前停在哪一屏。
 # 翻页：目标 5~8 号在第二屏，点 (139,536) 翻页一次（与点下排名字条等效）。
-# -NoFlip：调用方已人工把目标卡摆到当前屏，归位拖动和翻页都跳过，只点卡。
+# -NoFlip：调用方已人工把目标卡摆到当前屏，归位滚轮和翻页都跳过，只点卡。
 if (-not $NoFlip) {
-    for ($dragN = 1; $dragN -le 3; $dragN++) {
-        if (-not (Invoke-SwipeUp -Dist $DragDist)) { "STOP: 归位拖动第 $dragN 下失败（前台/窗口守卫拒绝），未点任何卡"; exit 7 }
-    }
-    "reset to screen1: drag up x3 dist=$DragDist$(TS)"
+    if (-not (Invoke-WheelUp -Notches $ScrollNotches)) { "STOP: 归位滚轮失败（前台/窗口守卫拒绝），未点任何卡"; exit 7 }
+    "reset to screen1: wheel up x$ScrollNotches$(TS)"
     if ($Char -ge 5) {
         Invoke-Click "139:536:600"
         "flip to screen2 (click 139,536, equivalent to bottom name strip)$(TS)"

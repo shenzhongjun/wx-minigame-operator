@@ -41,7 +41,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 1. **坐标一律是设计坐标（基准 1138×708）**，数值全在 `coords.md`，换算一律调函数、严禁手算。
 2. **自动战斗唯一入口是 `wxautoensure.ps1`**：读左上角按钮文字，`自动战斗`=还没开（点开并重读验证），`取消自动`=已开（别碰），读不出多半是转场黑屏（继续轮询）。**ON 优先：已开的绝不点关。** 超时或点击超 3 次 → FAIL，截图人工核对；`wxclick auto/autonow` 内部委托它，FAIL 时整体 `exit 3`。
 3. 「开启冥渊」点击后必须确认按钮文字已变「冥渊模式」。
-4. **重登/重开后选中的角色重置为第 1 个**；槽位 1~4 在第一屏、5~8 在第二屏。选角一律走 `wxcharsel`：先固定往上拖动 3 下回第一屏（不判屏），5~8 号再点一次翻页切到第二屏，然后幂等双击目标卡。选中态 OCR 判不了——不要自加选中确认步骤。
+4. **重登/重开后选中的角色重置为第 1 个**；槽位 1~4 在第一屏、5~8 在第二屏。选角一律走 `wxcharsel`：先固定滚轮往上滚 3 下回第一屏（不判屏），5~8 号再点一次翻页切到第二屏，然后幂等双击目标卡。选中态 OCR 判不了——不要自加选中确认步骤。
 5. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（已授权）。
 
 ## 运行环境
@@ -101,7 +101,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `wxprobe.ps1` | 画面判定查看器（只读 `Invoke-WxScreenJudge`）：输出 `SCREEN=<类别>:<值>`，`-Debug` 附像素/OCR 证据行；`-Img` 离线可用 | `-Pid2 -Img -Debug` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
 | `wxrelogin.ps1` | **重登链（登录唯一入口）**：判定起始画面 → 弹窗交 Guard（仅 IDLE 自动点确定；-AssumeGold 人工放行）→ server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 轮询到 `PAGE:TOWN` 成功 | `-Char -TownTimeoutSec -AssumeGold` |
-| `wxcharsel.ps1` | **选角专职（支持 1~8 号）**：起点守卫用统一判定（主城/选角放行、`POPUP:IDLE` 点确定后重判；结算/战斗/顶号/复活/未知 exit 9，复验登录页 exit 7）→ 自适应进选角页 → 固定往上拖动 3 下回第一屏（距离 `-DragDist` 默认 320，手势见 coords.md）→ 5~8 号点翻页切第二屏 → 幂等双击目标卡（不判屏；`-NoFlip` 表示已人工摆好屏，跳过拖动和翻页）→ `-StartGame` 进游戏并确认主城 | `-Char 1..8 [-DragDist 320] [-NoFlip] -StartGame -SkipGuard` |
+| `wxcharsel.ps1` | **选角专职（支持 1~8 号）**：起点守卫用统一判定（主城/选角放行、`POPUP:IDLE` 点确定后重判；结算/战斗/顶号/复活/未知 exit 9，复验登录页 exit 7）→ 自适应进选角页 → 固定滚轮往上滚 3 下回第一屏（格数 `-ScrollNotches` 默认 3，滚轮点见 coords.md）→ 5~8 号点翻页切第二屏 → 幂等双击目标卡（不判屏；`-NoFlip` 表示已人工摆好屏，跳过滚轮和翻页）→ `-StartGame` 进游戏并确认主城 | `-Char 1..8 [-ScrollNotches 3] [-NoFlip] -StartGame -SkipGuard` |
 | `wxclaim.ps1` | 商城每日免费领取链（先羽毛、后补位体力，同卡位两次点击）：每段 OCR 认「恭喜获得」领奖窗，关窗走 `_wxflow.Invoke-WxBlankClose` 并复验；任一段失败带 stage 段号停手，不盲点；末尾返回键点 1 次 + `Test-WxTownPage` 复验主城，未确认截 `claim_town_fail.png` 并 exit 9 | `-Pid2 -PopupWaitSec -GapSec` |
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回（X 与返回各固定 1 次，不循环）；B 段 pagetitle 确认公会页、末尾 `Test-WxTownPage` 复验主城，失败截图 exit 9；不做起点守卫、不做档位灰化断言、无 `-Img`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign` |
 | `wxbaoku.ps1` | **金银宝库每日扫荡链**：主城 → 冒险 → 副本 → 金银宝库卡 → 扫荡最高通关；OCR 认扫荡奖励「恭喜获得」窗，关窗走共享 `Invoke-WxBlankClose` 并复验，再点返回键 ×2（**第 1 击关宝库详情界面、第 2 击才是真正返回主城**）；第 2 击后用 `Test-WxTownPage` 复验主城，确认后才 DONE，未确认截 `baoku_town_fail.png` 并 exit 9；关窗读不到提示即 exit 2 不盲点。2026-12-26 离线十图 + 三轮实机通过 | `-Pid2 -PopupWaitSec -GapSec` |

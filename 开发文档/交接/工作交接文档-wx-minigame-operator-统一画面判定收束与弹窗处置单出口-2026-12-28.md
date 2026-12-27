@@ -6,11 +6,11 @@
 
 ## 一、版本状态
 
-- 只做了 **git commit**（用户 2026-12-28 明确指示「提交一下」）。**未发版**：`plugin.json` 仍 `1.5.0`，未 bump、未打 tag、未 push、未跑 `deploy.ps1 -Apply`；操作员新会话仍加载旧部署。
-- 本 commit 含**两块来源不同的改动**（同一工作区、同一 commit；`_wxcore.ps1`/`_wxflow.ps1` 同文件内含两块 hunk，无法文件级拆提交）：
+- 2026-12-28 上半场只做了 **git commit**（用户指示「提交一下」）；下半场按用户指示：原地更新本交接、把全部未提交改动提交、打 tag **v1.6.0**（上一 tag v1.5.2，中间位 +1）、push 到 GitHub。**不发版**：未跑 `deploy.ps1 -Apply`，货架与已安装副本仍是旧部署，操作员新会话仍加载旧副本。`plugin.json` 已随之从 1.5.0 升到 **1.6.0**（README 当前主包、主档 §1.3、版本详录同步）。
+- 上半场 commit `701254d` 含**两块来源不同的改动**（同一工作区、同一 commit；`_wxcore.ps1`/`_wxflow.ps1` 同文件内含两块 hunk，无法文件级拆提交）：
   1. 本会话产出：统一画面判定收束（见第二节）。
   2. 开工前工作区已存在的另一 AI 改动：待办 #27 的 `VERIFY_ERR`（`_wxflow.Invoke-WxBlankClose`、`wxblankclose.ps1`、`wxclaim.ps1`、`wxbaoku.ps1`）；删除礼包/扩展券弹窗判据（`_wxcore.ps1` Invoke-WxPopup 的 `$WX_PACK_PROBES`/`POPUP_PACK`/`POPUP_EXTEND` 等、`_wxcommon.ps1` 常量、回归脚本「型号」列）。这批改动本会话未实机验证；用户明确「扩展券和礼包弹窗都让 AI 删了，这俩别管」，回归里礼包弹窗图按 `UNKNOWN:UNKNOWN` 登记。
-- 未追踪的 `开发文档/实机留痕/留痕-全角色圣殿循环深渊开局与中途接手-2026-12-27.md` 是操作员/另一会话产物，未纳入本次 commit。
+- 下半场 commit（选角链 1~8 号改造 + 文档同步 + 待办清理 + 12-27 留痕）与 `701254d` 一起随 tag `v1.6.0` 推出；`开发文档/实机留痕/留痕-全角色圣殿循环深渊开局与中途接手-2026-12-27.md` 已纳入该 commit。
 
 ## 二、本次完成
 
@@ -75,3 +75,32 @@
 5. **wxrelogin / wxcharsel 分工**：选角只在 wxcharsel；wxrelogin 只负责登录阶段和最终主城确认。wxcharsel -StartGame 里的 15s 主城检查是 500ms 轮询、只打日志，不是死等、也不改退出码。若后续要收束，可让 wxcharsel -StartGame 不再自等、主城确认统一归调用方，但当前两处确认不重复维护逻辑。
 6. **实机验收清单（下一步，需用户开窗在场）**：`wxresize.ps1` 复位 1138×708 → `wxprobe.ps1 -Pid2 <pid> -Debug` 看 `SCREEN=` 是否与肉眼一致（主城/战斗/结算各一次）→ `wxgrind.ps1 -Rounds 3`（角色6 或 C7 斗神，暗之魔域 / 堕落圣殿各 3 场）确认金色连击结算不再 exit 2/6，并观察 STAMINA / 复活 / POPUP_STOP 退出码无漂移 → `wxcharsel.ps1 -Pid2 <pid> -Char N -StartGame` 验证起点守卫（含挂机弹窗 POPUP:IDLE 自动点确定）与换角色 → `wxrelogin.ps1` 全链（ALREADY_TOWN / 阶段1 POPUP 处置 / 阶段4 到主城）。验收通过前不要改待办 #30/#35 为已办；发版走 wx-dev 的 release 流程，需用户明确批准（bump plugin.json、tag、push、deploy -Apply）。
 7. **同工作区并行改动提醒**：多会话共用同一工作区时，改动会在同一文件里混合 hunk（如本次 `_wxcore.ps1`/`_wxflow.ps1` 同时含另一 AI 的 VERIFY_ERR 与礼包删除）。提交前必须看 `git status` 与 `git diff --stat`，并在交接里写清哪些不是本会话产物；不要 `git checkout` 恢复别人改动。
+
+## 四、2026-12-28 下半场：选角链支持 1~8 号（已实机验证）
+
+### 1. 改动
+
+- **`wxcharsel.ps1`**：
+  - `-Char` 范围 1~7 → **1~8**；卡表补 `8 = "987:370"`（第一屏 1~4 坐标未动，第二屏 5~8 行 y=370）。
+  - 不判屏（`scr1w/scr2w` v1.4.0 已删，新布局也不适用）。每次选角先**滚轮往上滚 3 下**归位第一屏：新增 `Invoke-WheelUp -Notches`，鼠标移到设计点 (570,400)（同 wxscroll 默认点），每次 `mouse_event(0x0800, 120)` 向上滚一格、间隔 250ms；前台/最小窗守卫拒绝 → `exit 7`、不点任何卡。
+  - 翻页不变：目标 5~8 号点 (139,536) 一次（与点下排名字条等效）；随后幂等双击目标卡。
+  - 新增参数 `-ScrollNotches`（默认 3，允许 1~20）；`-NoFlip` 语义改为「调用方已人工把目标卡摆到当前屏」→ 跳过滚轮归位与翻页，只点卡。
+  - 曾按用户口述先实现了「鼠标往上拖动 3 下」（默认 320 设计 px、`-DragDist`），用户随后改口径「用滚轮」——拖动实现与 `-DragDist` 已整段删除，包内无残留。
+- **文档同步**：`SKILL.md` 执行规则 4 + 脚本表；`coords.md` 角色卡两行 + 新增「归位」行（删旧「第二屏→第一屏 (138,180)」行）；`开发文档/对照表-*` 更新 `wxcharsel.ps1` 描述、`-Char` 1~8、新增 `-ScrollNotches` 与 `-NoFlip` 词条；`待办清单.md` 按「做完直接删」删除已办条目 #24、#27 与本次完成的 #31。
+
+### 2. 实机验证（2026-12-28，游戏进程 WeChatAppEx pid=28880，客户区 1138×708，由操作员发起）
+
+| 次序 | 起点 | 命令 | 关键输出 | 结果 |
+|---|---|---|---|---|
+| 1 | 选角页 | `wxcharsel.ps1 -Char 8 -StartGame -Pid2 28880 -Perf` | 尺寸 FIX 1145×733→1138×708；`screen=PAGE:CHARSEL`；`wheel up x3 at design 570,400`；click 139,536 → 双击 987,370 → 1018,634；`START ok: TOWN_PAGE confirmed (char8 in town)`（t=14s） | `EXIT=0`，截图确认主城角色「耀石之达彼特」、体力 100/100 |
+| 2 | 主城（C8） | `wxcharsel.ps1 -Char 1 -StartGame -Pid2 28880` | 窗口一度不在前台，守卫自动拉回；`screen=PAGE:TOWN` → 点 196,179 进选角（attempt=1 HIT）→ wheel x3 → 双击 138,342 → `START ok: TOWN_PAGE confirmed (char1 in town)` | `EXIT=0`，未截图 |
+| 3 | 主城（C1） | `wxcharsel.ps1 -Char 7 -StartGame -Pid2 28880` | `PAGE:TOWN` → 选角 → wheel x3 → 139,536 → 双击 704,370 → `START ok: TOWN_PAGE confirmed (char7 in town)` | `EXIT=0` |
+| 4 | 主城（C7） | `wxcharsel.ps1 -Char 4 -StartGame -Pid2 28880` | 短暂不在前台自动拉回；`PAGE:TOWN` → 选角 → wheel x3 → 双击 987,340 → `START ok: TOWN_PAGE confirmed (char4 in town)` | `EXIT=0` |
+
+- 覆盖：第一屏（C1/C4）与第二屏（C7/C8）两条路径、从主城进选角页与起点就是选角页两种入口、滚轮归位 3 下、翻页 (139,536)、8 号新卡位 (987,370)；四次全部 `EXIT=0`、终态均由脚本 `Test-WxTownPage` 确认主城（仅第 1 次额外截图核实角色名）。
+- 未逐个实机点过的槽位：2、3、5、6（与已验槽位同屏、同双击模式，坐标不同）。
+
+### 3. 检查与发版状态
+
+- `devbom.ps1 -Path wxcharsel.ps1` PASS；`wxdoclint.ps1` PASS（SKILL.md 165 行、路由完整、坐标泄漏 0）；`doccheck.ps1` 0 违规。
+- tag **v1.6.0** 已打并 push（`git push origin main --follow-tags`）；**未执行 `deploy.ps1 -Apply`**，部署副本仍是旧版（操作员日常调用要等发版后才用上选角新逻辑）。
