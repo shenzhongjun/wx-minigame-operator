@@ -27,7 +27,7 @@
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |
 | 运行尺寸   | **只按设计尺寸 1138×708**（2026-12-08 用户定版：入口自动对齐，调不回来停手；等比换算代码保留但不维护） |
-| 判定体系   | 页面身份/自动战斗/结算 = OCR 单判据（#35 起结算唯一判据为 settlebtn 命中「再来一次」/「返回城镇」，像素结算分支与 -SettleOcr 已删；战斗中/紫场景无命中如实落 UNKNOWN）；**弹窗 = wxpopup 表驱动单出口**（像素 probe 只给 GOLD_DIALOG/STAMINA_POP 粗信号，体力弹窗再 OCR 复核）；模板匹配仅存诊断与结算门控 |
+| 判定体系   | 2026-12-27 收束：**唯一只读判定 = Invoke-WxScreenJudge**（返回 PAGE/POPUP/RESOURCE/UNKNOWN:值；绿色区≥60→RESOURCE；结算文字 settlebtn 命中→PAGE:SETTLE；金钮带≥400→读正文分 POPUP:IDLE/RELOGIN/REVIVE，读不出继续认页面；autobtn→PAGE:BATTLE_ON/OFF；charsel→PAGE:CHARSEL；主城→PAGE:TOWN；金色像素只当门不再直接判弹窗）。**唯一动作出口 = Invoke-WxPopupGuard**（IDLE 点确定；REVIVE 授权才点；RELOGIN/UNKNOWN 红线 STOP），**唯一去抖等待 = Wait-WxState**（POPUP/RESOURCE 三连、UNKNOWN 十连深探）。模板匹配仅留开发侧标定，业务链不用 |
 
 ---
 

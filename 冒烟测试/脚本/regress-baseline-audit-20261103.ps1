@@ -1,5 +1,5 @@
 ﻿# regress-baseline-audit-20261103.ps1 — 回归基准图实测审计（离线只读，常驻回归闸，不是一次性脚本）
-# 状态：进行中（2026-12-19 确认在役；凡改 packages 内探针/OCR/判据，提交前必跑本脚本并保持表 A1 状态零变化）。
+# 状态：进行中（2026-12-27 改版：表 A1 改调 Invoke-WxScreenJudge，输出 判定=Kind:Value + 金/金钮/体/正文；凡改 packages 内判定/OCR/判据，提交前必跑本脚本并人工核对表 A1 变化合理）。
 # 复用：反复使用（常驻离线回归闸）
 # 用途：以脚本现有判据为准，逐张跑出真实输出，用于核对《回归清单》的期望是否成立。
 # 用法：powershell.exe -NoProfile -ExecutionPolicy Bypass -File <本文件>
@@ -50,26 +50,22 @@ foreach ($f in $files) {
     Write-Host ("[{0}/{1}] {2}" -f $i, $files.Count, $f.Name)
 
     $sz = Get-ImgSize $p
-    $pr = Invoke-WxProbe -Img $p
+    $pr = Invoke-WxScreenJudge -Img $p
     $po = Invoke-WxPopup -Img $p
     $rc = Resolve-WxRetryCoords -Img $p
 
     $rowsA += [pscustomobject]@{
-        图     = $f.Name
-        尺寸   = $sz
-        状态   = if ($pr.Err) { "错误:$($pr.Err)" } else { $pr.State }
-        页面   = $pr.Page
-        金     = $pr.Gold
-        体     = $pr.Stam
-        结     = $pr.Settle
-        齿轮差 = $pr.DistGear
-        开差   = $pr.DistOn
-        关差   = $pr.DistOff
+        图   = $f.Name
+        尺寸 = $sz
+        判定 = if ($pr.Err) { "错误:$($pr.Err) (exit $($pr.ExitCode))" } else { "$($pr.Kind):$($pr.Value)" }
+        金   = $pr.Gold
+        金钮 = $pr.GoldBtn
+        体   = $pr.Stam
+        正文 = $pr.Raw
     }
     $rowsP += [pscustomobject]@{
         图       = $f.Name
         弹窗     = if ($po.Err) { "错误:$($po.Err)" } else { $po.Popup }
-        型号     = $po.Kind
         金钮     = $po.GoldBtn
         再点Y    = $rc.Y
         自动扫   = $rc.Auto

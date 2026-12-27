@@ -44,6 +44,7 @@ function Show-WxBkRewardResult {
         'CLOSED' { "BLANKCLOSE=CLOSED [reward]" }
         'MISS' { "BLANKCLOSE=MISS [reward] raw=[$($Result.Raw)]（时限内未读到关闭提示，未点击）" }
         'STILL' { "BLANKCLOSE=STILL_VISIBLE [reward]（点了但提示仍在，未关闭，人工核对）" }
+        'VERIFY_ERR' { "BLANKCLOSE=VERIFY_ERR [reward]（点后复验 OCR 失败，无法确认是否关闭）：$($Result.Err)" }
         'UNAVAILABLE' { "BLANKCLOSE=UNAVAILABLE [reward]（OCR 引擎不可用，属环境问题，停手）" }
         'ERR' { "ERR [reward]: $($Result.Err)" }
     }

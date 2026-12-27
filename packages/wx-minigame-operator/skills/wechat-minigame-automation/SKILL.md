@@ -41,7 +41,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 1. **坐标一律是设计坐标（基准 1138×708）**，数值全在 `coords.md`，换算一律调函数、严禁手算。
 2. **自动战斗唯一入口是 `wxautoensure.ps1`**：读左上角按钮文字，`自动战斗`=还没开（点开并重读验证），`取消自动`=已开（别碰），读不出多半是转场黑屏（继续轮询）。**ON 优先：已开的绝不点关。** 超时或点击超 3 次 → FAIL，截图人工核对；`wxclick auto/autonow` 内部委托它，FAIL 时整体 `exit 3`。
 3. 「开启冥渊」点击后必须确认按钮文字已变「冥渊模式」。
-4. **重登/重开后选中的角色重置为第 1 个**；同会话再进选角页则停在上次角色所在屏。**角色名和槽位的对应关系会变，选角前必须人工看截图确认目标卡在哪一屏，不确认不许点。**选中态 OCR 判不了——选卡一律走 `wxcharsel` 幂等双击。
+4. **重登/重开后选中的角色重置为第 1 个**；槽位 1~4 在第一屏、5~8 在第二屏。选角一律走 `wxcharsel`：先固定往上拖动 3 下回第一屏（不判屏），5~8 号再点一次翻页切到第二屏，然后幂等双击目标卡。选中态 OCR 判不了——不要自加选中确认步骤。
 5. 角色死亡弹「是否使用不死鸟羽毛」→ 点「立即复活」（已授权）。
 
 ## 运行环境
@@ -63,36 +63,31 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 
 ## 点击规范
 
-- 点击一律精确落在设计坐标，等待以 features 档案实测时长为准；`wxgrind` 用探针轮询等结算（上限 90s）。
+- 点击一律精确落在设计坐标，等待以 features 档案实测时长为准；`wxgrind` 轮询画面判定等结算（上限 90s）。
 - 点击落空的常见元凶：过渡未就绪 / 坐标偏差（小热区偏 1px 即失）/ 布局不符 / 前台丢失 / 弹窗遮挡。
 
 ## 状态判定
 
-**优先探针枚举，只在 UNKNOWN 时人工截图**——省 token 的关键。
+**画面判定只有一个入口**：`Invoke-WxScreenJudge`（`_wxcore.ps1`，只读、不点击）。`wxprobe` 是它的查看器，输出一行 `SCREEN=<类别>:<值>`。认不出才人工截图——省 token 的关键。
 
-| 画面特征 | 状态 |
+| SCREEN | 含义 |
 |---|---|
-| 按钮文字「取消自动」 | `AUTO_ON`，已开启，别碰 |
-| 按钮文字「自动战斗」 | `AUTO_OFF`，用 `wxautoensure` 开启 |
-| 「再来一次」+「返回城镇」 | `SETTLE_PAGE`，点再来一次 |
-| 点完仍在结算页 / 退回副本列表 | 次数或体力耗尽，停 |
+| `PAGE:TOWN` | 主城 |
+| `PAGE:CHARSEL` | 选角页 |
+| `PAGE:SETTLE` | 结算页（「再来一次 / 返回城镇」） |
+| `PAGE:BATTLE_ON` | 战斗画面，自动战斗已开（别碰） |
+| `PAGE:BATTLE_OFF` | 战斗画面，自动战斗没开（用 `wxautoensure` 开） |
+| `POPUP:IDLE` | 挂机弹窗（点确定） |
+| `POPUP:REVIVE` | 复活弹窗（点立即复活，仅 wxgrind 授权时、配额封顶） |
+| `POPUP:RELOGIN` | 顶号弹窗 / 被踢登录页（红线：停手请示用户） |
+| `POPUP:UNKNOWN` | 有金确定钮但认不出是什么弹窗、又不属任何正常页面（红线：停手） |
+| `RESOURCE:STAMINA_POP` | 体力 / 门票说明弹窗（由 `wxgrind` 再分：体力=收工，门票=换图） |
+| `UNKNOWN:UNKNOWN` | 认不出（转场黑屏等），继续等 |
+| `UNKNOWN:OCCLUDED` | 截图纯色（锁屏/遮挡），停手 |
 
-标准循环：开自动一次 → 等一场时长 → 探针确认结算 → 点「再来一次」→ 确认进图 → 未进图即停。
+**弹窗处置**：`wxgrind` 等状态时遇 `POPUP:*`，连续 3 次确认后交 `Invoke-WxPopupGuard`：`IDLE` 自动点确定；`REVIVE` 只在 wxgrind 还有复活配额时点；`RELOGIN` / `UNKNOWN` 红线停机。`wxcharsel` 起点守卫只自动处理 `IDLE`，其余真弹窗停手交 `wxrelogin`。
 
-**探针状态处置**：
-
-| 状态 | 动作 |
-|---|---|
-| `GOLD_DIALOG` | 先看 `wxprobe` 全量输出的 `GOLD_REVIEW=` 行再动：`FALSE_GOLD`=金色光效/卡片/金框误报，按页面继续；`POPUP`=真弹窗，按 `wxpopup` 分类处置（红线见专家包）；`UNKNOWN`=保守停手截图。`wxcharsel` 起点守卫已自动做这套复核：主城/选角假金直接放行、挂机弹窗自动点确定，其余真弹窗/未知仍停机 |
-| `STAMINA_POP` | 看输出里的 `reason=` 再动（含义见 `features/dungeon-runs.md`「exit 5 三种」）；`UNKNOWN` 保守停 |
-| `SETTLE_PAGE` | 点「再来一次」 |
-| `AUTO_ON` | 勿点 |
-| `AUTO_OFF` | 用 `wxautoensure` 点开 |
-| `TOWN_PAGE` | 主城，正常流程 |
-| `UNKNOWN` | 人工截图。登录页/选角页/公会页 UNKNOWN 属预期——页面身份以 OCR 为准 |
-
-**弹窗一律归 `wxpopup` 判**（`wxprobe` 不出弹窗态），每类的处置与红线见 `judges.md`「弹窗分类」表，按表执行。
-
+标准循环：开自动一次 → 等一场时长 → 确认结算页 → 点「再来一次」→ 确认进图 → 未进图即停。
 ## 脚本清单
 
 全部在 `scripts/`，参数详见各脚本头注。
@@ -101,31 +96,32 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 |---|---|---|
 | `wxpreflight.ps1` | 开局预检（档案齐全 + 要点） | 无 |
 | `wxstamnum.ps1` | 主城顶栏体力数字 OCR：单行输出 `STAMINA=当前/上限`（溢出值如 160/100 原样保留，不做上限校验），读不出 `STAMINA=UNKNOWN` 退出 2；仅主城无遮挡，支持 `-Img` 离线；区域固定走 `WxOcrTasks.topbarstam` | `-Pid2 -Img -RetryMax` |
-| `wxgrind.ps1` | **固化刷本循环（主力）**：状态判据统一走结算按钮/自动按钮 OCR（`settlebtn`，2026-12-19 扶正为唯一判据）+ GOLD 连续 3 次确认；像素判据与 `-SettleOcr` 开关已从本链删除 | `-Rounds -AutoRetry -SettleWaitSec` |
+| `wxgrind.ps1` | **固化刷本循环（主力）**：状态判定统一走 `Invoke-WxScreenJudge`；等结算 / 等进图共用 `Wait-WxState`（弹窗 3 连确认后交 `Invoke-WxPopupGuard`）；复活默认开、整个运行共享配额 | `-Rounds -AutoRetry -SettleWaitSec -Revive -ReviveMax` |
 | `wxabyss.ps1` | **进深渊（冥渊）导航链（2026-12-26 新增，已单次实机走通）**：主城 → 世界地图 → 冥渊 → OCR 轮询 `chaostime` 确认超时空页 → 开启冥渊 → `-Card` 选六卡之一（默认 `dark` 暗之魔域-3）→ 关卡详情弹窗开始战斗 → **链尾 `auto` 立即委托 wxautoensure 开自动并复验 `AUTO_ENSURED`**（失败 exit 3）；DONE 时首场自动已开，刷本循环再接 `wxgrind`（第二场起归它保自动） | `-Pid2 -Card entrance3/flame/forest/entrance6/ice/dark -ChaosWaitSec -GapSec` |
-| `wxprobe.ps1` | 状态探针；全量模式遇 `GOLD_DIALOG` 自动附 `GOLD_REVIEW=` 复核行（只读 OCR 分类，`-Img` 离线可用；`-Quick` 不附） | `-Pid2 -Img -Debug -Quick` |
+| `wxprobe.ps1` | 画面判定查看器（只读 `Invoke-WxScreenJudge`）：输出 `SCREEN=<类别>:<值>`，`-Debug` 附像素/OCR 证据行；`-Img` 离线可用 | `-Pid2 -Img -Debug` |
 | `wxclick.ps1` | 点击连招；`auto`/`autonow` 委托 `wxautoensure` | `-Steps "x:y:延迟;w:ms;auto"` |
-| `wxrelogin.ps1` | **重登链（登录唯一入口）**：礼包先清场 → 金弹窗分类处置 → server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 确认主城 | `-Char -TownTimeoutSec -AssumeGold` |
-| `wxcharsel.ps1` | **选角专职**：起点守卫内置金色复核（假金按主城/选角自动放行、挂机弹窗自动点确定，真弹窗/未知仍 exit 9/7）→ 自适应进选角页 → 幂等双击目标卡（不判屏；重登场景按机制自动翻页，其余场景人工确认屏幕后加 `-NoFlip`）；`-StartGame` 进游戏并确认主城 | `-Char 1..7 [-NoFlip] -StartGame -SkipGuard` |
+| `wxrelogin.ps1` | **重登链（登录唯一入口）**：判定起始画面 → 弹窗交 Guard（仅 IDLE 自动点确定；-AssumeGold 人工放行）→ server OCR 轮询登录页 → 进游戏 → 委托 `wxcharsel` → 轮询到 `PAGE:TOWN` 成功 | `-Char -TownTimeoutSec -AssumeGold` |
+| `wxcharsel.ps1` | **选角专职（支持 1~8 号）**：起点守卫用统一判定（主城/选角放行、`POPUP:IDLE` 点确定后重判；结算/战斗/顶号/复活/未知 exit 9，复验登录页 exit 7）→ 自适应进选角页 → 固定往上拖动 3 下回第一屏（距离 `-DragDist` 默认 320，手势见 coords.md）→ 5~8 号点翻页切第二屏 → 幂等双击目标卡（不判屏；`-NoFlip` 表示已人工摆好屏，跳过拖动和翻页）→ `-StartGame` 进游戏并确认主城 | `-Char 1..8 [-DragDist 320] [-NoFlip] -StartGame -SkipGuard` |
 | `wxclaim.ps1` | 商城每日免费领取链（先羽毛、后补位体力，同卡位两次点击）：每段 OCR 认「恭喜获得」领奖窗，关窗走 `_wxflow.Invoke-WxBlankClose` 并复验；任一段失败带 stage 段号停手，不盲点；末尾返回键点 1 次 + `Test-WxTownPage` 复验主城，未确认截 `claim_town_fail.png` 并 exit 9 | `-Pid2 -PopupWaitSec -GapSec` |
 | `wxguildsign.ps1` | **公会签到链**：公会 → 公会签到 → 档位 → 面板 X → 返回（X 与返回各固定 1 次，不循环）；B 段 pagetitle 确认公会页、末尾 `Test-WxTownPage` 复验主城，失败截图 exit 9；不做起点守卫、不做档位灰化断言、无 `-Img`。**公会坐标在公会页内绝不重点**（该点是「发布招募」） | `-Kind Diamond/Normal/Super -SkipSign` |
 | `wxbaoku.ps1` | **金银宝库每日扫荡链**：主城 → 冒险 → 副本 → 金银宝库卡 → 扫荡最高通关；OCR 认扫荡奖励「恭喜获得」窗，关窗走共享 `Invoke-WxBlankClose` 并复验，再点返回键 ×2（**第 1 击关宝库详情界面、第 2 击才是真正返回主城**）；第 2 击后用 `Test-WxTownPage` 复验主城，确认后才 DONE，未确认截 `baoku_town_fail.png` 并 exit 9；关窗读不到提示即 exit 2 不盲点。2026-12-26 离线十图 + 三轮实机通过 | `-Pid2 -PopupWaitSec -GapSec` |
-| `wxpopup.ps1` | 弹窗分类器（OCR 关键字分类，主体在 `_wxcore.Invoke-WxPopup`） | `-Pid2 -Img` |
+| `wxpopup.ps1` | 弹窗分类器（调试用，主体在 `_wxcore.Invoke-WxPopup`；主链的弹窗判定已并入 `Invoke-WxScreenJudge`） | `-Pid2 -Img` |
 | `wxblankclose.ps1` | **空白关闭弹窗**：读「点击空白处关闭」，读到就点提示中心并复验消失，读不到不点 | `-Pid2 -Img -NoClick` |
 | `wxautoensure.ps1` | **自动战斗确保（全链唯一入口）**：轮询 OCR → 点锚点 → 重读验证 | `-Pid2 -TimeoutSec` |
 | `_wxcommon.ps1` | 公共库：设计坐标常量、窗口查找、等比换算、截图归一化、模板匹配；全部脚本 dot-source | — |
-| `_wxcore.ps1` | 同进程模块库：`Invoke-WxProbe` / `Invoke-WxPopup` / `Invoke-WxOcr` / `Invoke-WxClick` 函数本体，只返回对象不打印。**OCR 引擎在进程内缓存，勿改为每次重建** | — |
-| `_wxflow.ps1` | 策略层：`Invoke-WxGoldGuard` 金弹窗处置、`Wait-WxState` 状态机（含 GOLD/体力三连确认、UNKNOWN 十连深探）、`Invoke-WxBlankClose` 关窗状态机（wxblankclose/wxclaim/wxbaoku 唯一关窗实现，OCR→点中心→复验） | 需先 dot-source `_wxcommon` + `_wxcore` |
+| `_wxcore.ps1` | 同进程模块库：`Invoke-WxScreenJudge`（唯一画面判定）/ `Invoke-WxPopup` / `Invoke-WxOcr` / `Invoke-WxClick` 等函数本体，只返回对象不打印。**OCR 引擎在进程内缓存，勿改为每次重建** | — |
+| `_wxflow.ps1` | 策略层：`Invoke-WxPopupGuard` 弹窗处置（唯一动作出口）、`Wait-WxState` 等状态状态机（唯一去抖/等待处：弹窗/体力 3 连确认、UNKNOWN 十连深探）、`Invoke-WxBlankClose` 关窗状态机（wxblankclose/wxclaim/wxbaoku 唯一关窗实现，OCR→点中心→复验） | 需先 dot-source `_wxcommon` + `_wxcore` |
 | `wxshot` `wxcrop` `wxbtnsig` `wxrgbcol` `wxwhere` `wxrestore` `wxscroll` `wxenumwin` | 截图/裁剪/签名计数/RGB 采样/窗口位置/恢复前台/滚轮/枚举窗口 | 见各脚本头注 |
 
 **路径约束**：本 skill 随专家包安装，一律调用包内 `scripts\` 下的现成脚本。确需一次性诊断脚本先问用户放哪，落盘后按铁律做双校验才准执行。
 
-## 像素判据
+## 判定架构
 
-判定结论（主城身份、页面身份、自动战斗、弹窗分类）**全部在 `judges.md`**，本文件不重复；OCR 区域与探针阈值参数在 `_wxcore.ps1`。
+判定结论（主城、页面、自动战斗、弹窗分类）**全部在 `judges.md`**，本文件不重复；OCR 区域与阈值参数在 `_wxcore.ps1`。
 
-模板匹配只剩一个现役用途：`wxprobe` 全量模式用模板是否可见做结算门控（结算页必须同时认得出战斗按钮），`wxrelogin`/`wxcharsel` 的起点判定在用。模板持续 UNKNOWN 且窗口同比例，才说明真重排了——**截图留证；能安全继续就继续，阻塞才停手并在任务结束后报告，重裁属开发侧**。
-
+- **认画面只有一条路**：`Invoke-WxScreenJudge`（`wxprobe` 只是打印它）。
+- **动画面只有一条路**：`_wxflow` 的 `Invoke-WxPopupGuard`（弹窗处置）与 `Wait-WxState`（等状态）。
+- 各业务脚本不再自己写像素/OCR 判定。模板匹配只在开发侧标定工具里用，业务链不再依赖它。
 ## 低延迟
 
 「开始战斗 → 等加载 → 开自动」绝不拆成多次工具往返——进图后 5~10 秒最脆弱。用 `wxclick -Steps` 一次进程连点，聚焦只做一次。

@@ -2,38 +2,38 @@
 # 契约：输出三档 0/2/其它 + 函数**只返回对象、不输出裸字符串**（裸字符串会污染返回值，环境坑 §2）；
 #       文本格式化与退出码由薄壳脚本负责。
 # 依赖：调用方必须先 dot-source _wxcommon.ps1（几何换算/像素缓冲/匹配函数都在那里）。
-# 已迁入：Invoke-WxProbe（原 wxprobe.ps1 主体）、Invoke-WxPopup（原 wxpopup.ps1 主体）
-# 未迁入：wxocr / wxclick / wxcharsel —— 仍走子进程，下一批处理。
-# ⚠️ 迁移原则：区域常量、阈值、判定顺序、输出文案**一律零改动**，只把 exit 改成 return 对象。
+# 判定入口（2026-12-27 收束）：认画面 = Invoke-WxScreenJudge（唯一只读判定）；
+#   弹窗文字分类 = Invoke-WxPopup（wxpopup 薄壳单用）；动作在 _wxflow.ps1（Invoke-WxPopupGuard / Wait-WxState）。
+# 约定：模块函数只返回对象、不输出裸字符串；文本格式化与退出码由薄壳脚本负责。
+
+# ================= 画面判定区域 / 阈值（judge 与 Invoke-WxPopup 共用，只此一份）=================
+$script:WxGoldProbeBox = @(440, 470, 800, 560)   # 金框：仅诊断字段 Gold，不参与判定
+$script:WxGoldBtnBox   = @(600, 488, 780, 532)   # 金确定钮守卫带：≥400 才算「疑似弹窗，去读正文」
+$script:WxPopupBodyBox = @(350, 348, 800, 408)   # 弹窗正文带
+$script:WxStamBox      = @(420, 380, 760, 540)   # 体力/门票弹窗绿字区
+$script:WxGoldBtnThr   = 400
+$script:WxStamThr      = 60
 
 # ================= 结果对象构造 =================
-function New-WxProbeResult {
+function New-WxJudgeResult {
     param(
-        [int]$ExitCode = 0, [string]$Err = "", [string]$Client = "",
-        [string]$State = "UNKNOWN", [string]$Page = "", [string]$Note = "",
-        [int]$Gold = 0, [int]$Stam = 0, [int]$Settle = 0, [int]$Side = 0,
-        [double]$DistOn = 0, [double]$DistOff = 0, [double]$DistGear = -1,
-        [int]$TownTop = -1, [int]$TownBot = -1
+        [string]$Kind = "UNKNOWN", [string]$Value = "", [int]$Gold = 0, [int]$GoldBtn = 0,
+        [int]$Stam = 0, [string]$Raw = "", [string]$Err = "", [int]$ExitCode = 0
     )
     [pscustomobject]@{
-        ExitCode = $ExitCode; Err = $Err; Client = $Client; State = $State; Page = $Page; Note = $Note
-        Gold = $Gold; Stam = $Stam; Settle = $Settle; Side = $Side; DistOn = $DistOn; DistOff = $DistOff; DistGear = $DistGear
-        # 2026-11-10：旧的 Power/Welfare/Shop/TownVotes（像素投票）已废弃删除，改为主城身份区 OCR 命中数
-        #   TownTop=顶部四按钮命中数（-1=未评估）  TownBot=底部四按钮命中数（-1=未评估，顶部已满票时短路）
-        TownTop = $TownTop; TownBot = $TownBot
+        Kind = $Kind; Value = $Value; Gold = $Gold; GoldBtn = $GoldBtn; Stam = $Stam
+        Raw = $Raw; Err = $Err; ExitCode = $ExitCode
     }
 }
 
 function New-WxPopupResult {
     param(
         [int]$ExitCode = 0, [string]$Err = "", [string]$Popup = "POPUP_UNKNOWN",
-        [string]$Kind = "", [int]$Pack = 0, [int]$GoldBtn = 0, [string]$OcrRaw = "",
-        [int]$CloseX = 0, [int]$CloseY = 0, [int]$UncheckX = 0, [int]$UncheckY = 0
+        [int]$GoldBtn = 0, [string]$OcrRaw = ""
     )
     [pscustomobject]@{
-        ExitCode = $ExitCode; Err = $Err; Popup = $Popup; Kind = $Kind; Pack = $Pack
+        ExitCode = $ExitCode; Err = $Err; Popup = $Popup
         GoldBtn = $GoldBtn; OcrRaw = $OcrRaw
-        CloseX = $CloseX; CloseY = $CloseY; UncheckX = $UncheckX; UncheckY = $UncheckY
     }
 }
 
@@ -56,21 +56,6 @@ function Get-WxPxCount([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$pred) {
     }
     return $n
 }
-# town 探针专用：只隔列采样（x+=2，y 逐行）。阈值=全分辨率标定值÷2。
-function Get-WxPxCountX2([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$pred) {
-    $buf = $script:PxBuf; $st = $script:PxStride; $bp = $script:PxBpp; $n = 0
-    for ($y = $y0; $y -le $y1; $y++) {
-        $row = $y * $st
-        for ($x = $x0; $x -le $x1; $x += 2) {
-            $i = $row + ($x * $bp)
-            $b = $buf[$i]; $g = $buf[$i + 1]; $r = $buf[$i + 2]
-            if ($pred -eq 4) { if ($r -ge 100 -and $r -le 235 -and $g -lt 80 -and $b -lt 80 -and ($r - $g) -gt 60) { $n++ } }
-            else { if ($r -ge 170 -and $g -ge 120 -and $b -le 140 -and ($r - $b) -ge 60) { $n++ } }
-        }
-    }
-    return $n
-}
-
 # ================= 主城身份判定（2026-11-10 用户定版 · 唯一实现）=================
 # 判据：顶部四按钮命中 ≥2  **或**  底部四按钮命中 ≥2。两路都是**肯定式**：
 #   「看到了主城独有的东西」才算主城；OCR 读空/读错一律记 0 命中 → 判「不是主城」。
@@ -148,267 +133,140 @@ function Test-WxTownPage {
     }
 }
 
-# ================= 状态探针 =================
-# IN : 游戏窗口在前台（或 -Img 传入完整客户区截图），画面状态未知
-# OUT: State 为 GOLD_DIALOG / SETTLE_PAGE / AUTO_ON / AUTO_OFF / STAMINA_POP /
-#      TOWN_PAGE / OCCLUDED / UNKNOWN 之一，且各区域像素计数一并返回
-#      （TOWER_PAGE 已于 2026-12-19 退役：毁灭之塔不再刷，该状态只剩「接住紫场景误报」的副作用）
-# ⚠️ 2026-11-10 起 TOWN_PAGE 由 Test-WxTownPage（OCR 身份区）判，旧的
-#    「战力条+福利暗金+商城金」像素投票已删除——它在公会页五尺寸全部误报 TOWN_PAGE。
-function Invoke-WxProbe {
-    param([int]$Pid2 = 0, [switch]$Debug, [string]$Img = "", [switch]$Quick)
+# ================= 统一画面判定（2026-12-27 收束：唯一只读判定入口）=================
+# 回答一个问题：这一帧画面是什么？只读，不点击、不修改任何状态。
+# IN : -Pid2 实时窗口（须在前台）或 -Img 完整客户区截图（自动归一化到 1138x708）
+# OUT: 对象 { Kind; Value; Gold; GoldBtn; Stam; Raw; Err; ExitCode }
+#   Kind=PAGE     Value=TOWN / CHARSEL / SETTLE / BATTLE_ON / BATTLE_OFF     （正常页面）
+#   Kind=POPUP    Value=IDLE / REVIVE / RELOGIN / UNKNOWN                     （真弹窗；UNKNOWN=有金钮但读不出字、又不是正常页面 → 保守停）
+#   Kind=RESOURCE Value=STAMINA_POP                                           （体力/门票说明像素粗判命中，交 Resolve-WxStaminaStop 裁定）
+#   Kind=UNKNOWN  Value=UNKNOWN / OCCLUDED                                    （认不出 / 截图纯色）
+#   Kind=ERR      看 Err（窗口/前台/尺寸/OCR 故障）
+# 判定顺序（便宜的门槛在前，命中铁证即返回）：
+#   0) 截一帧 → 算 3 个便宜像素数：金钮带(600,488)-(780,532)、绿字区(420,380)-(760,540)、金框(仅诊断字段，不参与判定)
+#   1) 绿字区 ≥60 → RESOURCE（体力/门票/说明弹窗，保持原有最高优先级）
+#   2) 结算按钮文字 settlebtn OCR 命中「再来一次/返回城镇」→ 先排资源说明页(TOOLTIP→RESOURCE) → PAGE:SETTLE
+#   3) 金钮带 ≥400 → 读弹窗正文(350,348)-(800,408)：其他设备→RELOGIN；未操作/重新登录→IDLE；复活→REVIVE
+#      有金钮但读不出已知关键词 → 记「疑似弹窗」，不马上下结论（可能是金色装饰，继续认页面）
+#   4) 认正常页面：autobtn OCR → BATTLE_ON/BATTLE_OFF；charsel OCR → CHARSEL；Test-WxTownPage → TOWN
+#   5) 都没认出来：疑似弹窗 → POPUP:UNKNOWN（停手）；否则 UNKNOWN（继续等）
+# 为什么这样排：金色是斗神火焰/连击金字/金翅膀的常见色，金像素只能当「值不值得读一次弹窗正文」的门；
+#   结算文字与页面身份必须排在像素金前面（2026-12-27 C7 圣殿：结算页叠金色连击，Quick 金像素误报 GOLD_DIALOG）。
+function Invoke-WxScreenJudge {
+    param([int]$Pid2 = 0, [string]$Img = "")
 
-    $clientStr = ""
+    # ---- 0) 取图 ----
     if ($Img -ne "") {
-        if (-not (Test-Path $Img)) { return (New-WxProbeResult -ExitCode 4 -Err "image not found: $Img") }
-        $bmp = New-Object System.Drawing.Bitmap $Img
-        $iw = $bmp.Width; $ih = $bmp.Height
-        if (-not (Test-WxMinClientW $iw)) {
-            $bmp.Dispose()
-            return (New-WxProbeResult -ExitCode 4 -Err "image ${iw}x${ih} 过小（宽须>=$($WX_MIN_CLIENT_W)），-Img 需传完整客户端区截图")
+        if (-not (Test-Path -LiteralPath $Img)) { return (New-WxJudgeResult -Kind "ERR" -Err "image not found: $Img" -ExitCode 4) }
+        $imgBmp = New-Object System.Drawing.Bitmap $Img
+        if (-not (Test-WxMinClientW $imgBmp.Width) -or $imgBmp.Height -lt 550) {
+            $badW = $imgBmp.Width; $badH = $imgBmp.Height; $imgBmp.Dispose()
+            return (New-WxJudgeResult -Kind "ERR" -Err "image ${badW}x${badH} 过小（宽须>=$($WX_MIN_CLIENT_W)、高须>=550），-Img 需传完整客户端区截图" -ExitCode 4)
         }
-        if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
-            $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
-            if (-not [object]::ReferenceEquals($norm, $bmp)) { $bmp.Dispose() }
-            $bmp = $norm
+        if ($imgBmp.Width -ne $WX_DESIGN_W -or $imgBmp.Height -ne $WX_DESIGN_H) {
+            $normBmp = Resize-WxBitmapNearest $imgBmp $WX_DESIGN_W $WX_DESIGN_H
+            if (-not [object]::ReferenceEquals($normBmp, $imgBmp)) { $imgBmp.Dispose() }
+            $imgBmp = $normBmp
         }
     } else {
-        $h = Find-GameWindow -Pid2 $Pid2
-        if ($h -eq [IntPtr]::Zero) { return (New-WxProbeResult -ExitCode 1 -Err "window not found (pid=$Pid2)") }
-        if (-not (Confirm-WxForeground $h 'probe')) { return (New-WxProbeResult -ExitCode 7 -Err "game not foreground，探测拒绝（防假数据）") }
-        $geo = Get-ClientGeometry $h
-        if (-not (Test-WxMinClientW $geo.W)) { return (New-WxProbeResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，探测拒读") }
-        $clientStr = "client=$($geo.W)x$($geo.H) origin=$($geo.OX),$($geo.OY) scale=$([math]::Round($geo.S,4))"
-        $bmp = Get-DesignBitmap $geo
-        # 遮挡守卫（事件4/15）：网格采样色彩多样性，整屏纯色=最小化/遮挡/锁屏
+        $winH = Find-GameWindow -Pid2 $Pid2
+        if ($winH -eq [IntPtr]::Zero) { return (New-WxJudgeResult -Kind "ERR" -Err "window not found (pid=$Pid2)" -ExitCode 1) }
+        if (-not (Confirm-WxForeground $winH 'judge')) { return (New-WxJudgeResult -Kind "ERR" -Err "game not foreground，判定拒绝（防抓遮挡物）" -ExitCode 7) }
+        $geo = Get-ClientGeometry $winH
+        if (-not (Test-WxMinClientW $geo.W)) { return (New-WxJudgeResult -Kind "ERR" -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，判定拒读" -ExitCode 7) }
+        $imgBmp = Get-DesignBitmap $geo
+        # 遮挡守卫：网格采样整屏纯色 = 最小化/遮挡/锁屏
         $distinct = @{}
-        for ($yy = 0; $yy -lt $bmp.Height; $yy += 40) {
-            for ($xx = 0; $xx -lt $bmp.Width; $xx += 40) {
-                $distinct[$bmp.GetPixel($xx, $yy).ToArgb()] = $true
-            }
+        for ($gy = 0; $gy -lt $imgBmp.Height; $gy += 40) {
+            for ($gx = 0; $gx -lt $imgBmp.Width; $gx += 40) { $distinct[$imgBmp.GetPixel($gx, $gy).ToArgb()] = $true }
         }
         if ($distinct.Count -le 2) {
-            $bmp.Dispose()
-            return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State "OCCLUDED" -Note "flat screenshot (最小化/遮挡/锁屏)，画面不可信，先 wxrestore")
+            $imgBmp.Dispose()
+            return (New-WxJudgeResult -Kind "UNKNOWN" -Value "OCCLUDED")
         }
     }
 
-    # --- 区域定义（设计坐标 1138x708；抓图已归一化到设计尺寸）---
-    $RX0 = 440; $RY0 = 470; $RX1 = 800; $RY1 = 560      # 金色主按钮区
-    $SX0 = 420; $SY0 = 380; $SX1 = 760; $SY1 = 540      # 体力弹窗绿色文字区
-    $BX = 900; $BY0 = 225; $BH = 220                     # 结算暗红按钮扫描带
-    $NX0 = 30; $NY0 = 130; $NX1 = 160; $NY1 = 520       # 左侧分类栏白字区（仅诊断字段 Side 用，不参与 PAGE 判定）
+    # ---- 1) 便宜的像素数 ----
+    Init-PxBuf $imgBmp
+    $gp = $script:WxGoldProbeBox; $gbx = $script:WxGoldBtnBox; $sbx = $script:WxStamBox
+    $goldN = Get-WxPxCount $gp[0] $gp[1] $gp[2] $gp[3] 1
+    $stamN = Get-WxPxCount $sbx[0] $sbx[1] $sbx[2] $sbx[3] 2
+    $goldBtnN = Count-PxBox $gbx[0] $gbx[1] $gbx[2] $gbx[3] 1 2 2
+    $imgBmp.Dispose()
 
-    Init-PxBuf $bmp
-
-    $nGold = Get-WxPxCount $RX0 $RY0 $RX1 $RY1 1
-    $nStam = Get-WxPxCount $SX0 $SY0 $SX1 $SY1 2
-    # 结算暗红块（三点采样取二）
-    $nSettle = 0
-    for ($y = $BY0; $y -lt ($BY0 + $BH); $y += 3) {
-        $hit = 0
-        foreach ($dx in @(-25, 0, 25)) {
-            $i = ($y * $script:PxStride) + (($BX + $dx) * $script:PxBpp)
-            $b = $script:PxBuf[$i]; $g = $script:PxBuf[$i + 1]; $r = $script:PxBuf[$i + 2]
-            if ($r -gt 100 -and ($r - $b) -gt 50 -and $g -gt 22 -and $g -lt 78) { $hit++ }
-        }
-        if ($hit -ge 2) { $nSettle++ }
+    $mk = { param($k, $v = "", $raw = "", $err = "", $ec = 0)
+        [pscustomobject]@{ Kind = $k; Value = $v; Gold = $goldN; GoldBtn = $goldBtnN; Stam = $stamN; Raw = $raw; Err = $err; ExitCode = $ec }
     }
 
-    if ($Quick) {
-        $bmp.Dispose()
-        $qstate = "UNKNOWN"
-        if ($nGold -ge 450) { $qstate = "GOLD_DIALOG" }
-        elseif ($nSettle -ge 10) { $qstate = "SETTLE_PAGE" }
-        elseif ($nStam -ge 60) { $qstate = "STAMINA_POP" }
-        return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $qstate -Gold $nGold -Stam $nStam -Settle $nSettle)
+    if ($stamN -ge $script:WxStamThr) { return (& $mk "RESOURCE" "STAMINA_POP") }
+
+    # ---- 2) 结算文字（语义判据优先于像素金）----
+    $settleOcr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task settlebtn
+    if ($settleOcr.Err) { return (& $mk "ERR" "" "" "settlebtn OCR: $($settleOcr.Err)" 9) }
+    if ($settleOcr.Hit) {
+        # 先排「资源道具说明页」：弹窗压在结算页上时「再来一次」仍在右侧可见
+        $stamKind = Invoke-WxStaminaKind -Pid2 $Pid2 -Img $Img
+        if ($stamKind.Kind -eq "TOOLTIP") { return (& $mk "RESOURCE" "STAMINA_POP" "$($settleOcr.Raw)") }
+        return (& $mk "PAGE" "SETTLE" "$($settleOcr.Raw)")
     }
 
-    $nSide = Get-WxPxCount $NX0 $NY0 $NX1 $NY1 3
-
-    # ═══ 左上角按钮模板匹配（AUTO_ON / AUTO_OFF 判定的唯一来源）═══
-    # $战斗按钮可见 ≈「当前是不是战斗类画面」：齿轮+自动战斗只出现在战斗/副本界面，
-    #   主城/世界地图/选角页都没有。纯函数内局部变量，不进返回对象、无外部消费。
-    #
-    # 【2026-11-08 20:0x 用户定版：不区分 S=1，一律走 r=2 容差匹配】
-    #   旧实现是双轨：S=1 走精确 Jaccard（阈值 0.60 / 两态差 ≥0.10），缩放时再叠一层容差兜底，
-    #   等于"得刚好开在设计尺寸才省心"。用户要求合成一把算。理由成立：
-    #     ① 精确 Jaccard 要求像素逐格重合，白掩码只占区域 15~20%，人为平移 1px 实测 0.000→0.520
-    #        —— 它天生脆，S=1 只是碰巧没错位，不代表更可靠；
-    #     ② 双轨要维护两套阈值、两套两态判据，缩放时"精确跑一遍再容差跑一遍"，纯浪费；
-    #     ③ 统一后只有一个尺度、一个阈值，出问题只有一处要看。
-    #
-    # 标定数据（2026-11-08 20:4x 定版，离线 11 张 + 实机五尺寸；阈值取值见下方 $thrG/$thrB）
-    #   正样本：1138 战斗/结算 gear=0.000、on/off 0.000~0.008；
-    #          11-06 三张旧 UI gear=0.106~0.108、on=0.199~0.202、off=0.234~0.237
-    #          —— 它们在精确 Jaccard 下判 UNKNOWN，r=2 反而认出来了，这是统一容差的额外收益
-    #   负样本：主城/死亡弹窗/关卡详情 1.000；选角页 0.800~0.830；齿轮后画面 0.852~0.970；
-    #          实时主城（白色头像+绿徽章，最像的负样本）gear 0.261~0.522、on 0.256~0.322
-    # 开/关怎么分：**取更像的那一态**，不设"两态差"门槛（理由见函数末段判定处的注释）。
-    #
-    # 性能：先算齿轮（单态、结构最稳、战斗画面必有），齿轮 ≥0.50 直接认定非战斗画面，
-    #   跳过两次按钮比对。负样本绝大多数走这条短路（主城齿轮 0.47~0.52 实测即此）。
-    $tpl = Import-WxBtnTemplates
-    $bw = $WX_BTN_X1 - $WX_BTN_X0 + 1; $bh = $WX_BTN_Y1 - $WX_BTN_Y0 + 1
-    $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
-    $live = Get-WxBmpMask $bmp $WX_BTN_X0 $WX_BTN_Y0 $bw $bh
-    $liveGear = Get-WxBmpMask $bmp $WX_GEAR_X0 $WX_GEAR_Y0 $gw $gh
-
-    # 两道阈值（2026-11-08 20:4x 定版，都是标定值）：
-    #   $thrG=0.20 齿轮门：正样本 0.000~0.108、负样本（实时主城白色头像+绿徽章）0.261~0.319。
-    #     起初两处都写 0.25，实测主城齿轮会在 0.26 上下抖（wxautostate 单独量到 0.261，
-    #     离 0.25 只差 0.011）——太薄，收到 0.20 后正样本留 0.09、负样本留 0.06。
-    #   $thrB=0.25 按钮阈值：正样本 0.000~0.202（11-06 旧 UI 最差）、负样本（主城）0.256~0.313。
-    $thrG = 0.20; $thrB = 0.25; $TOL_R = 2
-    $dGear = [math]::Round((Get-WxTolDist $liveGear $tpl.Gear $gw $gh $TOL_R), 3)
-    if ($dGear -le 0.50) {
-        $dOn = [math]::Round((Get-WxTolDist $live $tpl.On $bw $bh $TOL_R), 3)
-        $dOff = [math]::Round((Get-WxTolDist $live $tpl.Off $bw $bh $TOL_R), 3)
-    } else {
-        # 齿轮都不像 ⇒ 不可能是战斗画面，按钮两态直接置 1.0（省两次容差比对）
-        $dOn = 1.0; $dOff = 1.0
-    }
-    $齿轮可见 = ($dGear -le $thrG)
-    # 「是不是战斗类画面」= **齿轮命中 且 按钮命中**（两个都要，2026-11-08 20:4x 定的 AND）。
-    #   为什么不放松成"任一命中"：容差尺度上主城画面（白色头像+绿徽章正好压在齿轮位、
-    #   头像下的白字压在按钮位）三者实测 gear 0.261~0.319 / on 0.256~0.282 / off 0.288~0.313，
-    #   全都紧贴阈值；任何单点误判都会把主城读成 AUTO_ON，脚本就会去点不存在的按钮。
-    #   AND 之后误判要同时满足两条，实际余量翻倍。
-    # ⚠ 代价：齿轮或按钮任一被遮挡/模板损坏，就判不出战斗画面（不再靠另一个救）。
-    #   这与档案既定口径一致（「只要是战斗画面，必然有齿轮 + 自动战斗两个按钮」），
-    #   且两处模板都是单源，出问题先查模板是否被 UI 改版淘汰。
-    $战斗按钮可见 = ($齿轮可见 -and ([math]::Min($dOn, $dOff) -le $thrB))
-
-    # ═══ 位置兜底层已删除（2026-11-08 21:0x 用户令）═══
-    # 原实现：常量位置没认到时在 ±12px 内搜 49×2 次最像位置，入口门槛用「底部血条像素 ≥20」。
-    # 删除原因三条：
-    #   ① 血条当判定条件是**明令禁止**的（主档「血条像素当判定条件」已全删，自动战斗与血量零关系）——
-    #      本层入口正是靠血条区分「战斗画面但位置偏了」和「主城」，没有血条就没有可靠门槛；
-    #   ② 那个门槛本身也不可靠：容差 r=2 之后主城齿轮 0.261~0.522，而真偏移 4px 的战斗画面齿轮也在 0.5 上下，
-    #      两者重叠，任何单靠齿轮的阈值都分不开；
-    #   ③ 它每秒轮询都会跑一次（98 次掩码取样），是把探针从 0.3s 拖到 2s+ 的唯一大头。
-    # 现在靠什么兜位置：容差 r=2 本身（能吃 2px）+ 最小客户区宽 1000（缩放 0.879~1.23，错位 ≤1px）。
-    # 11-06 那三张当年判 UNKNOWN 的图（曾归因为「位置偏 4px」）在 r=2 下已正确识别，说明当年的偏移是缩放采样误差。
-    # ⚠ 真出现「UI 改版整体平移」时不再自动救：会报 UNKNOWN，需重裁模板后重标定（这是对的做法，别再加回搜索）。
-    $bmp.Dispose()
-    # 判据尺度：统一容差 F1（齿轮门 $thrG=0.20 / 按钮 $thrB=0.25），精确 Jaccard 已全线退役。
-    # 开/关怎么分：**取更像的那一态**（谁小算谁），不再要求「两态差 ≥ N」。
-    #   2026-11-08 20:1x 实测被这条坑过：容差尺度的两态距离天生挨得极近——
-    #     1138 精图战斗开 on=0.000 / off=0.008（差 0.008）、11-06 旧图 on=0.199 / off=0.234（差 0.035）；
-    #   定 0.01 的门会让「完美匹配那张」反而判不出（差 0.008 卡在门外），0.035 的却能过，纯属颠倒。
-    #   两态模板本来就是同一个按钮（只差中间文字），容差一放宽就更像了，所以「差多少」不是有效信号，
-    #   「谁更像」才是。风险已关：只有齿轮 dGear ≤ 0.50 才会算按钮，主城/选角页/弹窗全部走短路（dOn=dOff=1.0）。
-    $state = "UNKNOWN"
-    $townTop = -1; $townBot = -1
-    # TOWER_PAGE 分支已于 2026-12-19 删除（用户定版：毁灭之塔不再刷）。
-    #   它原本是「暗红块够多 + 金像素少」的兜底，冥渊紫场景里把战斗帧和结算页一并接成 TOWER_PAGE
-    #   （实机稳定误报），是 wxgrind 每回合 exit 2 的直接原因。删掉后紫场景落到 UNKNOWN，
-    #   进图/结算改由 OCR 判据（Invoke-WxSettleProbe）负责。
-    if (-not $战斗按钮可见 -and $nGold -ge 450) { $state = "GOLD_DIALOG" }
-    elseif ($nSettle -ge 10 -and $战斗按钮可见) { $state = "SETTLE_PAGE" }
-    elseif ($战斗按钮可见 -and $dOn -le $thrB -and $dOn -le $dOff) { $state = "AUTO_ON" }
-    elseif ($战斗按钮可见 -and $dOff -le $thrB -and $dOff -lt $dOn) { $state = "AUTO_OFF" }
-    elseif ($nStam -ge 60) { $state = "STAMINA_POP" }
-    # 主城判定放最后（2026-11-10 改为 OCR 身份区，旧的像素投票已删除）：
-    # 只有前六个状态全不中才付 OCR 代价，且主城满票时短路掉底部那一次。
-    if ($state -eq "UNKNOWN") {
-        $vTown = Test-WxTownPage -Pid2 $Pid2 -Img $Img
-        $townTop = $vTown.TopHits; $townBot = $vTown.BotHits
-        # OCR 判不了 ≠ 不是主城（2026-11-11 补）：前台守卫拒绝、区域非法、窗口过小时，
-        # 若仍返回 UNKNOWN，上层会把「判不了」当成「不是主城」，又变成一次假阴性（#40 同款病）。
-        # 这里直接抛 exit 7，让调用方停机报错，不许猜。
-        if ("$($vTown.Err)" -ne '') {
-            return (New-WxProbeResult -ExitCode 7 -Client $clientStr -Err "主城判据 OCR 失败：$($vTown.Err)" -TownTop $townTop -TownBot $townBot)
-        }
-        if ($vTown.IsTown) { $state = "TOWN_PAGE" }
+    # ---- 3) 弹窗铁证（金钮带 ≥400 才读正文带）----
+    $suspect = $false
+    $popRaw = ""
+    if ($goldBtnN -ge $script:WxGoldBtnThr) {
+        $pbx = $script:WxPopupBodyBox
+        $popOcr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $pbx[0] -Y0 $pbx[1] -X1 $pbx[2] -Y1 $pbx[3]
+        if ($popOcr.Err) { return (& $mk "ERR" "" "" "popup OCR: $($popOcr.Err)" 9) }
+        $popRaw = "$($popOcr.Raw)"
+        $popCls = Get-WxPopupClass -GoldBtn $goldBtnN -Raw $popRaw
+        if ($popCls -eq "POPUP_RELOGIN") { return (& $mk "POPUP" "RELOGIN" $popRaw) }
+        if ($popCls -eq "POPUP_IDLE") { return (& $mk "POPUP" "IDLE" $popRaw) }
+        if ($popCls -eq "POPUP_REVIVE") { return (& $mk "POPUP" "REVIVE" $popRaw) }
+        $suspect = $true
     }
 
-    # PAGE 只报有把握的态，认不出的统一 UNKNOWN。
-    # 2026-11-14 用户裁决：删掉 `CHARSEL`（左侧白像素 ≥400）与 `WORLD_MAP`（左侧白像素 <50 + 金 <50）两条兜底——
-    #   它们数的是角色立绘/留白，与实际页面无关，已多次误导（副本页报 CHARSEL、战斗中报 WORLD_MAP）。
-    #   页面身份一律用 OCR：`charsel`（选择角色）/ `pagetitle`（页面名称带）/ `server`（区服）。
-    $page = switch -regex ($state) {
-        "SETTLE_PAGE|AUTO_ON|AUTO_OFF" { if ($nSettle -ge 10) { "SETTLE" } else { "BATTLE" } }
-        "TOWN_PAGE" { "TOWN" }
-        default { "UNKNOWN" }
-    }
+    # ---- 4) 认正常页面（先便宜的 OCR）----
+    $autoOcr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task autobtn
+    if ($autoOcr.Err) { return (& $mk "ERR" "" "" "autobtn OCR: $($autoOcr.Err)" 9) }
+    if ($autoOcr.Class -eq "ON") { return (& $mk "PAGE" "BATTLE_ON" "$($autoOcr.Raw)") }
+    if ($autoOcr.Class -eq "OFF") { return (& $mk "PAGE" "BATTLE_OFF" "$($autoOcr.Raw)") }
 
-    return (New-WxProbeResult -ExitCode 0 -Client $clientStr -State $state -Page $page `
-            -Gold $nGold -Stam $nStam -Settle $nSettle -Side $nSide -DistOn $dOn -DistOff $dOff -DistGear $dGear `
-            -TownTop $townTop -TownBot $townBot)
+    $charOcr = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task charsel
+    if ($charOcr.Err) { return (& $mk "ERR" "" "" "charsel OCR: $($charOcr.Err)" 9) }
+    if ($charOcr.Hit) { return (& $mk "PAGE" "CHARSEL" "$($charOcr.Raw)") }
+
+    $townInfo = Test-WxTownPage -Pid2 $Pid2 -Img $Img
+    if ("$($townInfo.Err)" -ne '') { return (& $mk "ERR" "" "" "town OCR: $($townInfo.Err)" 9) }
+    if ($townInfo.IsTown) { return (& $mk "PAGE" "TOWN" "$($townInfo.Top)|$($townInfo.Bot)") }
+
+    # ---- 5) 都没认出来 ----
+    if ($suspect) { return (& $mk "POPUP" "UNKNOWN" $popRaw) }
+    return (& $mk "UNKNOWN" "UNKNOWN" "$($settleOcr.Raw)")
 }
 
-# ================= 结算页 OCR 判据（2026-12-17 固化）=================
-# IN : 游戏窗口在前台（或 -Img 传完整客户区截图）
-# OUT: { State; Quick; Raw; Class; Err }，State ∈ GOLD_DIALOG / STAMINA_POP / SETTLE_PAGE / AUTO_ON / AUTO_OFF / UNKNOWN / ERR
-#
-# 为什么要有它（2026-12-16 暗之魔域实机）：
-#   冥渊紫场景里 probe 的战斗按钮模板不匹配（齿轮/按钮都判不可见），于是：
-#     · 战斗帧 / 结算页 → 丢「战斗按钮可见」，探针认不出
-#       （旧版由 TOWER_PAGE 兜底接走、稳定误报；该状态 2026-12-19 已删，现表现为 UNKNOWN）
-#   结果 wxgrind 的进图判据（只认 AUTO_ON/AUTO_OFF）永远不成立，连刷两回合各 exit 2。
-#   改法不是重标模板（要重裁+重标定+全量回归），而是旁路一条 OCR 判据：读结算按钮文字。
-#
-# 判据顺序（顺序即优先级，别调换）：
-#   1) Quick 探针 GOLD_DIALOG：金框压屏时文字必读不出，先让调用方的守卫处理死亡/挂机/顶号
-#   2) Quick 探针 STAMINA_POP：保留原「体力/门票」三连确认 + Resolve-WxStaminaStop 分流，红线不下沉
-#   3) settlebtn OCR 命中（「再来一次」/「返回城镇」）→ SETTLE_PAGE
-#   4) autobtn OCR（取消自动=ON / 自动战斗=OFF）→ AUTO_ON / AUTO_OFF
-#   5) 其余 UNKNOWN
-#   ⚠ 明确不采信 Quick 的 SETTLE_PAGE / AUTO_*：冥渊红紫场景 Quick 会误报 SETTLE_PAGE
-#     （run-environment-pitfalls.md 已记），采信它等于把误报搬进新判据。
-function Invoke-WxSettleProbe {
-    param([int]$Pid2 = 0, [string]$Img = "", [switch]$Debug)
-    $mk = {
-        param($st, $q = "", $raw = "", $cls = "", $err = "")
-        [pscustomobject]@{ State = $st; Quick = $q; Raw = $raw; Class = $cls; Err = $err }
-    }
-    # ---- 1/2) 先看一眼像素态（金弹窗/体力弹窗优先）----
-    $q = $null
-    if ($Img -ne "") { $q = Invoke-WxProbe -Img $Img -Quick }
-    else { $q = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick }
-    if ($q.Err) { return (& $mk "ERR" "" "" "" $q.Err) }
-    $qs = "$($q.State)"
-    if ($qs -eq "GOLD_DIALOG") { return (& $mk "GOLD_DIALOG" $qs) }
-    if ($qs -eq "STAMINA_POP") { return (& $mk "STAMINA_POP" $qs) }
-
-    # ---- 3) 结算按钮文字带 ----
-    $s = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task settlebtn
-    if ($s.Err) { return (& $mk "ERR" $qs "" "" "settlebtn OCR: $($s.Err)") }
-    if ($s.Hit) {
-        # 先排掉「资源道具说明页」：2026-12-16 实测体力弹窗压在结算页上时，「再来一次」仍在弹窗右侧可见，
-        #   只看文字会判成结算页 → 点再来一次 → 弹窗再弹 → 空转到超时（丢 reason=TICKET/STAMINA 分流）。
-        #   这里只在 HIT 时多花一次 OCR（每回合仅一次）；战斗帧 MISS 不付这个成本。
-        $sk = Invoke-WxStaminaKind -Pid2 $Pid2 -Img $Img
-        if ($sk.Kind -eq "TOOLTIP") { return (& $mk "STAMINA_POP" $qs "$($s.Raw)") }
-        return (& $mk "SETTLE_PAGE" $qs "$($s.Raw)")
-    }
-
-    # ---- 4) 战斗帧：读左上角自动战斗按钮 ----
-    $a = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task autobtn
-    if ($a.Err) { return (& $mk "ERR" $qs "$($s.Raw)" "" "autobtn OCR: $($a.Err)") }
-    if ($a.Class -eq "ON") { return (& $mk "AUTO_ON" $qs "$($s.Raw)" "ON") }
-    if ($a.Class -eq "OFF") { return (& $mk "AUTO_OFF" $qs "$($s.Raw)" "OFF") }
-    return (& $mk "UNKNOWN" $qs "$($s.Raw)" "$($a.Class)")
-}
-
-# ================= 弹窗分类器 =================
+# ================= 弹窗文字分类（judge 第 3 步的帮手；wxpopup 薄壳也可单用）=================
 # IN : 游戏窗口在前台（或 -Img），画面可能是任意场景
-# OUT: Popup 为 POPUP_NONE / POPUP_PACK / POPUP_RELOGIN / POPUP_IDLE / POPUP_EXTEND / POPUP_REVIVE / POPUP_UNKNOWN
-#      礼包类不在此处置（CloseX/UncheckX 一并返回，处置权在调用方）
+# OUT: Popup 为 POPUP_NONE / POPUP_RELOGIN / POPUP_IDLE / POPUP_REVIVE / POPUP_UNKNOWN
+# 说明：只回答「有没有带金确定钮的弹窗、正文写的是哪类」；是不是正常页面由 Invoke-WxScreenJudge 兜底。
+function Get-WxPopupClass {
+    param([int]$GoldBtn = 0, [string]$Raw = "")
+    if ($GoldBtn -lt $script:WxGoldBtnThr) { return "POPUP_NONE" }
+    if (Test-WxKwHit $Raw '其他设备') { return "POPUP_RELOGIN" }
+    if ((Test-WxKwHit $Raw '未操作') -or (Test-WxKwHit $Raw '重新登录')) { return "POPUP_IDLE" }
+    # 复活弹窗：正文带读到「确定复活吗？」（没有「羽毛」二字；6/6 样本含连续「复活」）
+    if (Test-WxKwHit $Raw '复活') { return "POPUP_REVIVE" }
+    return "POPUP_UNKNOWN"
+}
+
 function Invoke-WxPopup {
     param([int]$Pid2 = 0, [string]$Img = "", [switch]$Debug)
 
-    $GOLDX0 = 600; $GOLDY0 = 488; $GOLDX1 = 780; $GOLDY1 = 532   # 金确定钮守卫带
-    $BX0 = 350; $BY0 = 348; $BX1 = 800; $BY1 = 408               # 正文带
-
     if ($Img -ne "") {
-        if (-not (Test-Path $Img)) { return (New-WxPopupResult -ExitCode 4 -Err "image not found: $Img") }
+        if (-not (Test-Path -LiteralPath $Img)) { return (New-WxPopupResult -ExitCode 4 -Err "image not found: $Img") }
         $bmp = New-Object System.Drawing.Bitmap $Img
-        $iw = $bmp.Width; $ih = $bmp.Height
-        if (-not (Test-WxMinClientW $iw) -or $ih -lt 550) {
-            $bmp.Dispose()
-            return (New-WxPopupResult -ExitCode 4 -Err "image ${iw}x${ih} 过小（宽须>=$($WX_MIN_CLIENT_W)、高须>=550），-Img 需传完整客户端区截图")
+        if (-not (Test-WxMinClientW $bmp.Width) -or $bmp.Height -lt 550) {
+            $badW = $bmp.Width; $badH = $bmp.Height; $bmp.Dispose()
+            return (New-WxPopupResult -ExitCode 4 -Err "image ${badW}x${badH} 过小（宽须>=$($WX_MIN_CLIENT_W)、高须>=550），-Img 需传完整客户端区截图")
         }
         if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
             $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
@@ -425,117 +283,29 @@ function Invoke-WxPopup {
     }
 
     Init-PxBuf $bmp
+    $gbx = $script:WxGoldBtnBox
+    $goldBtn = Count-PxBox $gbx[0] $gbx[1] $gbx[2] $gbx[3] 1 2 2
 
-    # 礼包弹窗（表驱动 $WX_PACK_PROBES，必须先于金确定钮判：金钮区只擦 8px 窄边）
-    foreach ($pk in $WX_PACK_PROBES) {
-        $nPk = Count-PxBox $pk.X0 $pk.Y0 $pk.X1 $pk.Y1 5 2 1
-        if ($nPk -lt $pk.MinHit) { continue }
-        if ($pk.TagMin -gt 0) {
-            $nTag = Count-PxBox $pk.TagX0 $pk.TagY0 $pk.TagX1 $pk.TagY1 3 1 1
-            if ($nTag -lt $pk.TagMin) { continue }
-        }
-        $bmp.Dispose()
-        return (New-WxPopupResult -ExitCode 0 -Popup "POPUP_PACK" -Kind $pk.Kind -Pack $nPk `
-                -CloseX $pk.CloseX -CloseY $pk.CloseY -UncheckX $pk.UncheckX -UncheckY $pk.UncheckY)
-    }
-
-    $goldBtn = Count-PxBox $GOLDX0 $GOLDY0 $GOLDX1 $GOLDY1 1 2 2
-
-    # OCR 正文带（有金钮才扫）。⚠️ 仍走 wxocr 子进程（本轮未函数化），落临时盘复用 -Img 避免二次抓屏竞态
+    # OCR 正文带（有金钮才扫）；实时抓图落临时盘复用 -Img，避免二次抓屏竞态
     $raw = ""
-    if ($goldBtn -ge 400) {
+    if ($goldBtn -ge $script:WxGoldBtnThr) {
+        $pbx = $script:WxPopupBodyBox
         $tmpPng = $Img
         if ($tmpPng -eq "") {
             $tmpPng = Join-Path $env:TEMP ("wrx_popup_" + [guid]::NewGuid().ToString('N') + ".png")
             $bmp.Save($tmpPng, [System.Drawing.Imaging.ImageFormat]::Png)
         }
-        # 同进程 OCR（原为 wxocr.ps1 子进程）：引擎已缓存，这里只需 ~0.25s
-        $ocr = Invoke-WxOcr -Img $tmpPng -X0 $BX0 -Y0 $BY0 -X1 $BX1 -Y1 $BY1
+        # 同进程 OCR（引擎已缓存，约 0.25s）
+        $ocr = Invoke-WxOcr -Img $tmpPng -X0 $pbx[0] -Y0 $pbx[1] -X1 $pbx[2] -Y1 $pbx[3]
         if (-not $ocr.Err) { $raw = "$($ocr.Raw)" }
         if ($Img -eq "" -and (Test-Path $tmpPng)) { Remove-Item $tmpPng -Force }
     }
     $bmp.Dispose()
 
-    $cls = "POPUP_UNKNOWN"
-    if ($goldBtn -lt 400) { $cls = "POPUP_NONE" }
-    elseif (Test-WxKwHit $raw '其他设备') { $cls = "POPUP_RELOGIN" }
-    elseif ((Test-WxKwHit $raw '未操作') -or (Test-WxKwHit $raw '重新登录')) { $cls = "POPUP_IDLE" }
-    elseif (Test-WxKwHit $raw '扩展券') { $cls = "POPUP_EXTEND" }
-    # 复活弹窗判据（2026-11-01 修正）：原判据是关键词「羽毛」→ **永不命中**，6 张历史死亡截图
-    #   （wx-verify\d26_*_death*.png）实测正文带稳定读出「确定复活吗？」，通篇没有「羽毛」二字，
-    #   于是全部落到兜底 POPUP_UNKNOWN（安全停机，但脚本分不清"死了"和"未知弹窗"）。
-    #   「羽毛」是复活消耗的道具名，写在按钮/图标区，不在正文带 (350,348)-(800,408) 内。
-    #   现判据取「复活」2 字（按 v1.1.9 N 字规则=零容差）：6/6 样本 raw 均含连续「复活」，命中稳定。
-    #   ⚠ 若将来出现只写「羽毛不足」而不含"复活"的变体弹窗，再按样本加 or 分支，禁止凭猜测加词。
-    elseif (Test-WxKwHit $raw '复活') { $cls = "POPUP_REVIVE" }
-
+    $cls = Get-WxPopupClass -GoldBtn $goldBtn -Raw $raw
     $exitCode = 0
     if ($cls -eq "POPUP_RELOGIN" -or $cls -eq "POPUP_UNKNOWN") { $exitCode = 3 }
     return (New-WxPopupResult -ExitCode $exitCode -Popup $cls -GoldBtn $goldBtn -OcrRaw $raw)
-}
-
-# ================= 金色画面二次复核（2026-12-26 新增，只读不点击）=================
-# 为什么要有它：Invoke-WxProbe 的 GOLD_DIALOG 只表示「金像素计数≥450」，
-#   金色卡片/角色翅膀光效/结算金框都能骗到它（回归样本「主城-金色提示框」金=555；
-#   2026-12-24 主城翅膀光效导致 wxcharsel 守卫误停）。本函数在**不改像素首判**的前提下
-#   做 OCR 复核，供 wxprobe 诊断输出与 wxcharsel 起点守卫复用；处置（点击/停机）仍归
-#   调用方与 Invoke-WxGoldGuard，本函数绝不点击。
-# IN : -Pid2 实时窗口 或 -Img 完整客户区截图（约束同 Invoke-WxPopup）
-# OUT: 对象字段：
-#   Verdict = FALSE_GOLD 像素假阳性：主城/选角 OCR 命中正常页面（即使原分类是 PACK/UNKNOWN），
-#             或无页面身份但 POPUP_NONE（装饰金框/光效，如结算叠金框）
-#           = POPUP      关键词铁证弹窗（IDLE/RELOGIN/EXTEND/REVIVE，最高优先），或页面未救回的 POPUP_PACK 真礼包
-#           = UNKNOWN    金钮与正文都读不懂、页面身份兜底也未命中（保守停，防漏过涉钱真弹窗）
-#   Cls=POPUP_* 原分类；Page=TOWN/CHARSEL/空；GoldBtn=金钮区像素；Raw=正文 OCR 原文；Err 非空=复核自身故障
-function New-WxGoldReviewResult {
-    param([string]$Verdict = "UNKNOWN", [string]$Cls = "POPUP_UNKNOWN", [string]$Page = "",
-          [int]$GoldBtn = 0, [string]$Raw = "", [string]$Err = "")
-    [pscustomobject]@{ Verdict = $Verdict; Cls = $Cls; Page = $Page; GoldBtn = $GoldBtn; Raw = $Raw; Err = $Err }
-}
-function Invoke-WxGoldReview {
-    param([int]$Pid2 = 0, [string]$Img = "")
-
-    $po = $null
-    try { $po = Invoke-WxPopup -Pid2 $Pid2 -Img $Img } catch { $po = $null }
-    if (-not $po -or "$($po.Err)" -ne "") {
-        return (New-WxGoldReviewResult -Verdict "UNKNOWN" -Cls "POPUP_UNKNOWN" -Err "popup classify failed: $($po.Err)")
-    }
-    $cls = "$($po.Popup)"
-    $goldBtn = 0; [int]::TryParse("$($po.GoldBtn)", [ref]$goldBtn) | Out-Null
-    $raw = "$($po.OcrRaw)"
-
-    # 1) 关键词铁证真弹窗最高优先：正文零容差读到 IDLE/RELOGIN/EXTEND/REVIVE。
-    #    挂机/复活弹窗是居中的框，可能遮不住主城顶部身份区，绝不能被下面的页面兜底放行。
-    if ($cls -in @("POPUP_IDLE", "POPUP_RELOGIN", "POPUP_EXTEND", "POPUP_REVIVE")) {
-        return (New-WxGoldReviewResult -Verdict "POPUP" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
-    }
-
-    # 2) 页面身份兜底（2026-12-26 六张回归图离线实测）：主城金色技能光效/左侧金任务条/右侧浮层
-    #    会把 GOLD 像素判据甚至 POPUP_PACK 表驱动都骗成「弹窗」（20261220 两张主城帧，Town 满票 4）；
-    #    而真模态弹窗（新手礼包/复活）遮住主城身份区，Town 命中=0。故 Town/charsel 命中即按假金放行，
-    #    对 PACK/UNKNOWN/NONE 一视同仁（此时 Cls 原样保留在结果里供日志追溯）。
-    $page = ""
-    $town = $null
-    try { $town = Test-WxTownPage -Pid2 $Pid2 -Img $Img } catch { $town = $null }
-    if ($town -and $town.IsTown) { $page = "TOWN" }
-    else {
-        $ch = $null
-        try { $ch = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -Task charsel } catch { $ch = $null }
-        if ($ch -and -not $ch.Err -and $ch.Hit) { $page = "CHARSEL" }
-    }
-    if ($page -ne "") {
-        return (New-WxGoldReviewResult -Verdict "FALSE_GOLD" -Cls $cls -Page $page -GoldBtn $goldBtn -Raw $raw)
-    }
-
-    # 3) 无页面身份且金钮守卫带无货（<400，分类器未扫正文）：装饰金框/光效，如结算页叠金框。
-    if ($cls -eq "POPUP_NONE") {
-        return (New-WxGoldReviewResult -Verdict "FALSE_GOLD" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
-    }
-    # 4) 页面没救回的 PACK = 真礼包弹窗（主城身份区已被遮住）；其余 UNKNOWN 保守停机（防漏涉钱弹窗）。
-    if ($cls -eq "POPUP_PACK") {
-        return (New-WxGoldReviewResult -Verdict "POPUP" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
-    }
-    return (New-WxGoldReviewResult -Verdict "UNKNOWN" -Cls $cls -GoldBtn $goldBtn -Raw $raw)
 }
 
 # ============ 冥渊邀请函弹窗身份判定（2026-11-15 标定）============
@@ -579,8 +349,8 @@ function Test-WxTicketPopup {
 # IN : 调用方已判 STAMINA_POP（本函数只读不点，不改游戏状态）；窗口在前台或传 -Img
 # OUT: Kind = TOOLTIP（资源道具说明，点空白关掉即可继续）/ STAMINA（真体力不足）/ TICKET（门票不足，该换图）
 #      / UNKNOWN（读不出）/ ERR（抓图失败）；Raw 为 OCR 原文
-# 为什么需要：Invoke-WxProbe 的 STAMINA_POP 是**纯像素判据**——「体力弹窗绿色文字区」≥60 像素即命中，
-#   完全不看文案。而游戏里「体力 数量:N」与「冥渊邀请函 数量:N」两种弹窗**版式相同**（正文 + 三个
+# 为什么需要：体力/门票弹窗的像素粗判（绿字区 ≥60）在 Invoke-WxScreenJudge 里，这里是语义复核。
+#   而游戏里「体力 数量:N」与「冥渊邀请函 数量:N」两种弹窗**版式相同**（正文 + 三个
 #   「前往」按钮），像素判据必然同命中 → 门票不足被误当成「体力刷完」，整轮提前收工。
 #   实证：11-06 角色1 报停时实读 19/100、角色2 68/100（本该换图继续）；11-08 五角色 5/5 全中，
 #   全靠用户特批「每次报停回主城实读体力」人工兜底。
@@ -594,7 +364,7 @@ function Test-WxTicketPopup {
 #   弹窗-角色3-体力数量0真耗尽-20261107.png       → 含「体力」
 #   弹窗-冥渊邀请函数量11误判假刷完-20261106-0842.png → 含「入场材料」
 #   剧情关卡页-紫色特效误判体力弹窗-20261106-0825.png → 都无（像素误报负样本）
-# ⚠ 不改 Invoke-WxProbe：那层要快（循环里每秒调一次），把 OCR 塞进去会拖慢整条链路。
+# ⚠ 这段 OCR 只在像素粗判命中（RESOURCE）之后才调用，不进每秒轮询的主判据。
 # ⚠ 2026-11-08 14:00 现场更正（重要，推翻了 11-08 上午的判断）：
 #   把 3 张「体力/门票弹窗」样本逐张看图核对后发现——**它们根本不是「不足」提示，而是资源道具说明页**
 #   （标题「体力 数量:1」「冥渊邀请函 数量:11」+「基础信息 / 获取途径 / 三行前往」）。
@@ -698,12 +468,11 @@ function Resolve-WxStaminaStop {
         $e = if ($c) { "$($c.Err) (exit $($c.ExitCode))" } else { "click returned null" }
         return [pscustomobject]@{ Action = "STOP"; Reason = "ERR"; Raw = $sk.Raw; Err = "dismiss click failed: $e" }
     }
-    $pr = Invoke-WxProbeHeal -Pid2 $Pid2 -Quick
+    $pr = Invoke-WxScreenJudge -Pid2 $Pid2
     if ($pr.Err) {
         return [pscustomobject]@{ Action = "STOP"; Reason = "ERR"; Raw = $sk.Raw; Err = "reprobe after dismiss failed: $($pr.Err)" }
     }
-    $after = $pr.State
-    if ($after -eq "STAMINA_POP") {
+    if ($pr.Kind -eq "RESOURCE") {
         return [pscustomobject]@{ Action = "STOP"; Reason = "TOOLTIP_UNCLOSED"; Raw = $sk.Raw; Err = "still popup after dismiss click" }
     }
     return [pscustomobject]@{ Action = "CONTINUE"; Reason = "TOOLTIP"; Raw = $sk.Raw; Err = "" }
@@ -758,18 +527,6 @@ $script:WxOcrTasks = @{
     #   **区域中心 (575,633) 就是关闭点**——点字上仍在弹窗内，即使命也照样关闭，故不必另标点击坐标。
     #   判定：7 字池命中 ≥3 即命中（用户 2026-11-18 定），容忍 OCR 丢字；整串读到也直接算命中。
     blankclose = @{ x0 = 490; y0 = 606; x1 = 660; y1 = 660; kind = 'kw'; kw = '点击空白处关闭'; minhit = 3; f = 6 }
-    # 升星成功弹窗（2026-11-19 标定，洗宠物用）：星级标题与属性行**必须分两框**。
-    #   合框实测把「火」读成「灰」（属性名首字是判定核心，不能被标题行光晕污染），故拆开。
-    #   petstar：标题行「星级」，判据 minhit=1（用户定：星级二字命中任一字即可）。
-    #   petattr：属性行「新 XX强化 0 > N」，判据 minhit=2 且 must='光'（用户定：≥2 字且必须含光）。
-    #   F=8 实测：「光属性强化」稳定含光；偶发把「属」读成「届」，2 字容错可吸收。
-    petstar = @{ x0 = 340; y0 = 290; x1 = 500; y1 = 345; kind = 'kw'; kw = '星级'; minhit = 1; f = 8 }
-    petattr = @{ x0 = 330; y0 = 330; x1 = 600; y1 = 400; kind = 'kw'; kw = '光属性强化'; minhit = 2; must = '光'; f = 8 }
-    # 「返还材料」确认框（2026-11-19 标定，洗宠物重置链）：标题普通字体，F=8 稳定读出。
-    # 用途：点「重置」后确认弹窗真的出来了再点确认键，防误点主界面。
-    # 同弹窗的「恭喜获得」是描边艺术字，六档放大全读不出——不要为它建任务，
-    #   用「blankclose 命中 且 petstar 不命中」认它（见 judges.md）。
-    petresetpop = @{ x0 = 430; y0 = 125; x1 = 720; y1 = 180; kind = 'kw'; kw = '返还材料'; minhit = 2; f = 8 }
     # 结算按钮文字带（2026-12-16 暗之魔域实机标定，2026-12-17 固化）：
     #   用途 = 探针认不出结算页时的 OCR 兜底判据（冥渊紫场景 probe 认不出结算，落 UNKNOWN）。
     #   区域 (800,236)-(1016,410)：纵向罩住「再来一次 y≈270 / 其它关卡 y≈333 / 返回城镇 y≈392」三栏按钮带；
@@ -926,8 +683,8 @@ function Invoke-WxOcrOnce {
         if ($TaskDef -and $TaskDef.Contains('kw2')) { $kw2 = $TaskDef.kw2; $pool = "$kw$kw2" }
         $hit = $text.Contains($kw) -or ($kw2 -ne '' -and $text.Contains($kw2))
         if (-not $hit) { $hit = Test-WxKwHit $text $pool $minhit }
-        # must（2026-11-19）：任务可声明「必须出现的字」，字符池容错命中后还要过这一关。
-        # 用途：属性名 2 字容错可能不含关键首字（如「性强化」），洗宠物必须确认是「光」。
+        # must：任务可声明「必须出现的字」，字符池容错命中后还要过这一关，
+        # 用于 2 字容错可能丢掉关键区分字的场合（关键字必须在原文出现）。
         if ($hit -and $TaskDef -and $TaskDef.Contains('must')) {
             if (-not $text.Contains([string]$TaskDef.must)) { $hit = $false }
         }
@@ -1146,21 +903,4 @@ function Resolve-WxRetryCoords {
     } finally {
         if ($bmp) { $bmp.Dispose() }
     }
-}
-
-# ================= 探针自愈（P5b，2026-11-01 从 wxgrind 私有实现固化）=================
-# 原 wxgrind.Invoke-ProbeHeal。口径见 2026-11-01 用户定版（D1），2026-12-08 补运行尺寸口径：
-#   **不自动 wxresize** —— 运行只按设计尺寸 1138x708；窗口没调好属开工前的事，自愈不负责改窗口。
-#   自动拉窗口属越权，且每次多付 1.3s+；旧承诺「宽≥1000 任意尺寸都能用」已作废。
-# ERR 后只原地重探一次，覆盖前台抖动/偶发异常；仍 ERR 则原样返回交调用方停机。
-function Invoke-WxProbeHeal {
-    param([int]$Pid2 = 0, [switch]$Quick)
-    $r = Invoke-WxProbe -Pid2 $Pid2 -Quick:$Quick
-    if (-not $r.Err) { return $r }
-    # ⚠ 提示一律 Write-Host：裸字符串会被 $x = Func 吸收进返回值（2026-11-01 冒烟实证）
-    Write-Host "HEAL: probe ERR -> reprobe once (no resize)"
-    Start-Sleep -Milliseconds 1000
-    $r = Invoke-WxProbe -Pid2 $Pid2 -Quick:$Quick
-    if ($r.Err) { Write-Host "HEAL: reprobe still ERR -> give up (交调用方停机)" }
-    return $r
 }

@@ -46,6 +46,7 @@ function Show-WxClaimPopupResult {
         'CLOSED' { "BLANKCLOSE=CLOSED [$tag]" }
         'MISS' { "BLANKCLOSE=MISS [$tag] raw=[$($Result.Raw)]（时限内未读到关闭提示，未点击）" }
         'STILL' { "BLANKCLOSE=STILL_VISIBLE [$tag]（点了但提示仍在，未关闭，人工核对）" }
+        'VERIFY_ERR' { "BLANKCLOSE=VERIFY_ERR [$tag]（点后复验 OCR 失败，无法确认是否关闭）：$($Result.Err)" }
         'UNAVAILABLE' { "BLANKCLOSE=UNAVAILABLE [$tag]（OCR 引擎不可用，属环境问题，停手）" }
         'ERR' { "ERR [$tag]: $($Result.Err)" }
     }

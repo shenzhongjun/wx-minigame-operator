@@ -267,29 +267,6 @@ function Assert-WxDesignSize {
     return $true
 }
 
-# ---- 礼包弹窗探测配置（2026-10-31 用户定版：弹窗一律归 wxpopup 判，wxprobe 只管场景状态）----
-# 表驱动：以后遇到新礼包弹窗，标定完在这里追加一行即可，禁止在各脚本里散落坐标/阈值（单源）。
-# 采样口径固定 x+=2 / y 逐行，阈值 = 全分辨率标定值 ÷ 2。
-# 匹配顺序=数组顺序，先特异后兜底：带 Tag 的（如金卡，靠底部「今日不再弹出」白字区分）必须排在无 Tag 的前面。
-#   CloseX/Y  = 关闭按钮（newbie 左上红叉 / jinka 左上金叉）
-#   UncheckX/Y= 关闭前要点的勾选框（0,0 = 无）
-#   Tag*      = 区分信号区与最小命中（TagMin=0 表示不判）
-$WX_PACK_PROBES = @(
-    # 金卡特权 ¥68：金钮区与 newbie 重合（实测宽谓词 5287 / 严谓词 4888），靠底部「今日不再弹出」白字区分（实测 309，新手礼包同区 0）
-    # 金叉实测 bbox (273,201)-(295,221) → 中心 (284,211)；勾选框 (568,622) 为文字左界 585 左移推算
-    # 2026-10-31 实机验证：金叉坐标点击后弹窗正确关闭 ✓；勾选已执行，能否生效需次日观察
-    @{ Kind = 'jinka';  X0 = 529; Y0 = 520; X1 = 763; Y1 = 603; MinHit = 3000
-       CloseX = 284; CloseY = 211; UncheckX = 568; UncheckY = 622
-       TagX0 = 585; TagY0 = 612; TagX1 = 665; TagY1 = 635; TagMin = 150 }
-    # 勇士启程 ¥30：全分辨率实测 9622 / 关闭后 2754；红叉 (160,192)
-    # MinHit 1500→3000（2026-10-31 实机）：主城酒馆背景金钮区实测 1545 会误报，真弹窗 5101 仍有 1.7 倍余量
-    @{ Kind = 'newbie'; X0 = 529; Y0 = 520; X1 = 763; Y1 = 603; MinHit = 3000
-       CloseX = 160; CloseY = 192; UncheckX = 0; UncheckY = 0
-       TagX0 = 0; TagY0 = 0; TagX1 = 0; TagY1 = 0; TagMin = 0 }
-)
-$WX_PRED_GOLD = { param($c) $c.R -ge 170 -and $c.G -ge 120 -and $c.B -le 140 -and ($c.R - $c.B) -ge 60 }
-$WX_PACK_CLOSE_X = 160; $WX_PACK_CLOSE_Y = 192   # 兼容旧引用（新手礼包红叉）
-
 # ---- 位图像素缓冲（2026-10-31 性能重写，wxprobe / wxpopup 共用）----
 # 逐像素 $bmp.GetPixel() 单次 ~0.2ms，一笔 probe 4.3 万次 ≈ 9s；改 LockBits 一次取整图字节后按索引读。
 # 锁位用图像自身 PixelFormat（24bpp=Rgb / 32bpp=Argb 都是 BGR 顺序），不做格式转换，避免 ±1 色彩漂移。
