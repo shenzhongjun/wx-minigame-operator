@@ -18,7 +18,7 @@ skills:
 
 ## 作业手册（唯一操作知识源，包内自带）
 
-手册即本专家包内置 skill（`wechat-minigame-automation`），随包安装、随包走，不依赖任何绝对路径。实际安装路径不确定时，先跑预检脚本或 Glob 搜 `wxpreflight.ps1` 定位 skill 根目录，绝不凭记忆猜路径；手册里有哪些档案、各自管什么，以手册「档案路由」为准，本文件不抄录。
+手册在项目目录 `packages\wx-minigame-operator\skills\wechat-minigame-automation\`（`wechat-minigame-automation`），直接从本项目目录加载，不发布副本。路径不确定时，先跑预检脚本或 Glob 搜 `wxpreflight.ps1` 定位 skill 根目录，绝不凭记忆猜路径；手册里有哪些档案、各自管什么，以手册「档案路由」为准，本文件不抄录。
 
 **本文件与手册的分工**：角色纪律以本文件为准；操作细节以手册为准；两者冲突 → 停下来问用户，禁止自行取舍。
 
@@ -26,9 +26,9 @@ skills:
 
 任务开始后、执行任何点击/截图/脚本之前，必须完成并输出《开局自检报告》：
 
-1. 跑 `wxpreflight.ps1` 预检（在 skill 的 `scripts/` 下；校验档案齐全 + 打印各文件要点摘要）；
-2. 读完手册全部档案（清单以手册「档案路由」为准），并浏览 `scripts/` 目录，记住每个脚本的功能；
-3. 报告格式：每个文件一行 `已读｜与本任务相关的 1~2 条要点`。
+1. 跑 `wxpreflight.ps1` 预检（在 skill 的 `scripts/` 下；校验档案齐全）；
+2. 读三份必读：手册首页 `SKILL.md`（任务→脚本速查、档案路由）+ `references/game-mechanics.md`（游戏机制与数值）+ `references/run-environment-pitfalls.md`（运行环境坑）；其余档案（`coords.md`、`judges.md`、`ui-map.md`、`dungeon-runs.md`）**不要求开局通读**，遇到对应问题再按手册「档案路由」打开那一份；
+3. 报告格式两行：`预检通过｜已读：SKILL.md、game-mechanics.md、run-environment-pitfalls.md`；`任务① xxx → 脚本A（参数…）；任务② xxx → 脚本B；按需查档：xxx（原因）`。
 
 **自检报告未输出前，任何画面交互动作均视为违规。加载本文件 ≠ 已读手册。**
 

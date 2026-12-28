@@ -9,7 +9,7 @@
 ## 1. 项目概述
 
 ### 1.1 项目是什么
-对微信小游戏「**勇士之心**」（appid `wx77d3595d9d76a623`，区服「巨龙山脉」）做桌面端鼠标键盘自动化：登录、选角、领奖、刷副本（冥渊/圣殿/航路/塔）、防挂机掉线、异常自愈。技术形态是一个 WorkBuddy **专家包** `wx-minigame-operator`，内含操作员 agent 定义 + skill `wechat-minigame-automation`（PowerShell 脚本库 + 知识档案）。
+对微信小游戏「**勇士之心**」（appid `wx77d3595d9d76a623`，区服「巨龙山脉」）做桌面端鼠标键盘自动化：登录、选角、领奖、刷副本（冥渊/圣殿/航路）、防挂机掉线、异常自愈。技术形态是项目目录 `packages/wx-minigame-operator/`：操作员 agent 定义 + skill `wechat-minigame-automation`（PowerShell 脚本库 + 知识档案），直接按这个目录加载使用，不发布副本。
 
 ### 1.2 技术路线（一条主线，从未变过）
 
@@ -21,10 +21,10 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.7.0**（2026-12-28）：新增两个进本脚本——`wxtemple.ps1` 进远古副本（`-Dungeon temple|empire|ruins` 三选一，OCR `dungeontitle` 读弹窗标题、容 2 字）、`wxhanglu.ps1` 进邦庄航路（小队突击弹窗 OCR `squadtitle`、容 2 字），均链尾 `auto` 开自动；新增 OCR 任务 `dungeontitle`/`squadtitle`。既有命令与输出不变。版本口径见 `skills/wx-dev/references/release.md` §2；逐版事实见 `开发文档/历史/版本详录.md` |
-| 包位置    | 源码：`packages/wx-minigame-operator/`；运行副本由 `skills/wx-dev/scripts/deploy.ps1` 发布（发版顺序见 `skills/wx-dev/references/release.md`） |
+| 当前版本   | 主包 **v1.8.0**（2026-12-28）：操作员按需查档（开局只读 `SKILL.md` + `game-mechanics.md` + `run-environment-pitfalls.md`；`SKILL.md` 新增「任务→脚本速查」与档案路由必读列）、删 `daily-tasks.md`、清理毁灭之塔残留、取消专家包发布（只留项目目录入口）；脚本判定逻辑不变。逐版事实见 `开发文档/历史/版本详录.md` |
+| 包位置    | **唯一入口**：`packages/wx-minigame-operator/`；直接按这个目录加载，不发布副本（2026-12-28 定版） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
-| 代码规模   | 主包 .ps1（刷图循环 wxgrind、发布链 deploy）、references 8 份（含 features 2 篇）、agent 定义 1 份；提交与 tag 清单看 `git tag -n` |
+| 代码规模   | 主包 .ps1（刷图循环 wxgrind 等）、references 6 份（含 dungeon-runs.md 1 篇）、agent 定义 1 份；提交记录看 `git log` |
 | 坐标体系   | 设计坐标 1138×708 + 微信内嵌标题栏 55px + 画布等比缩放垂直居中（CANVASTOP）                                              |
 | 运行尺寸   | **只按设计尺寸 1138×708**（2026-12-08 用户定版：入口自动对齐，调不回来停手；等比换算代码保留但不维护） |
 | 判定体系   | 2026-12-27 收束：**唯一只读判定 = Invoke-WxScreenJudge**（返回 PAGE/POPUP/RESOURCE/UNKNOWN:值；绿色区≥60→RESOURCE；结算文字 settlebtn 命中→PAGE:SETTLE；金钮带≥400→读正文分 POPUP:IDLE/RELOGIN/REVIVE，读不出继续认页面；autobtn→PAGE:BATTLE_ON/OFF；charsel→PAGE:CHARSEL；主城→PAGE:TOWN；金色像素只当门不再直接判弹窗）。**唯一动作出口 = Invoke-WxPopupGuard**（IDLE 点确定；REVIVE 授权才点；RELOGIN/UNKNOWN 红线 STOP），**唯一去抖等待 = Wait-WxState**（POPUP/RESOURCE 三连、UNKNOWN 十连深探）。模板匹配仅留开发侧标定，业务链不用 |
@@ -40,41 +40,40 @@
 | 回归 | 回归图片集离线断言（`测试图片集\回归图片\` + 回归清单.md 第二版；复现脚本 `冒烟测试\脚本\regress-baseline-audit-20261103.ps1`） | ✅ 可用                 |
 | 冒烟 | 游戏空间 `冒烟测试\脚本\` 专用件（charsel10 50/50、charswitch10 10/10、minhit 语义单测、前台守卫定向件等） | ✅ 常态                 |
 | 实机 | B 模式（用户摆画面、AI 只读探针）+ 全链 harness（回城链 RETURNCHAIN_OK）                       | ✅ 常态                 |
-| 流程 | 开局协议自检报告、发版引用扫描、CHANGELOG→commit→tag                        | ✅ 常态                 |
+| 流程 | 开局协议自检报告、改动后引用扫描、commit                        | ✅ 常态                 |
 | 接线 | **反短路用例**：凡「可注入依赖」（`-Probe`/`-Img` 一类测试开关）的模块，必须另有一条**不注入、走真实依赖**的用例，断言「真实调用行确实执行」而非「逻辑分支对」 | ✅ 常态（事件23 起）          |
 
-### 2.1 发版闸门：离线覆盖 ≠ 实机覆盖
+### 2.1 实机覆盖：离线覆盖 ≠ 实机覆盖
 
-**结论（2026-11-01 事件23 定版）**：离线覆盖（Parser/单测/离线验图）与实机覆盖不可互替；未实机验证的功能不得进 tag（用户知情降级除外）；注入式测试证明不了接线通。条款全文归技能 `wx-dev`（`references/verify.md` §5）。
+**结论（2026-11-01 事件23 定版）**：离线覆盖（Parser/单测/离线验图）与实机覆盖不可互替；未实机验证的功能不得当作已完成交付（用户知情降级除外）；注入式测试证明不了接线通。条款全文归技能 `wx-dev`（`references/verify.md` §5）。
 
 ## 3. 资产与备份清单
 
 | 资产          | 位置                                                                          | 说明                                                                                   |
 | ----------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| **专家包（现行）** | `~\.workbuddy\plugins\marketplaces\my-experts\plugins\wx-minigame-operator` | git 仓库（版本事实见 §1.3）                                          |
+| **包（唯一入口）** | `packages\wx-minigame-operator\` | 项目内直接加载，无外部副本；git 仓库（版本事实见 §1.3）                                          |
 | GitHub 镜像   | github.com/shenzhongjun/wx-minigame-operator                                | 10-25 建仓，PAT 推送                                                                      |
 | skill 时期快照  | `G:\wechat-minigame-automation`                                             | 10-24~25 用户级 skill 定稿（含 SKILL-修改版/精简版迭代稿、管理新规 v1、19 脚本、references 7 份、「整合进agent了」标记） |
 | 专家包初版快照     | `游戏\wx-minigame-operator\backup\wx-minigame-operator-20261025-1739`                              | 42 文件，体系重打磨优化前（assets 含 1146×711/1142×703 两代旧模板 .bak，尺寸变迁实物证据）                       |
-| 测试图片集        | `游戏\wx-minigame-operator\测试图片集\`（运行截图 36 / 标定图片 15 / 回归图片 14）                                          | 运行截图=AI 过程截图（15 天保留期，全中文名）；标定图片=开发期 `-Img` 验图临时素材（升级为基准就移进回归图片，满 15 天未升级即删）；回归图片=发版前阳性基准（只增不改，三档规则见 `测试图片集/回归清单.md`）；不进 git                        |
+| 测试图片集        | `游戏\wx-minigame-operator\测试图片集\`（运行截图 36 / 标定图片 15 / 回归图片 14）                                          | 运行截图=AI 过程截图（15 天保留期，全中文名）；标定图片=开发期 `-Img` 验图临时素材（升级为基准就移进回归图片，满 15 天未升级即删）；回归图片=改动后阳性基准（只增不改，三档规则见 `测试图片集/回归清单.md`）；不进 git                        |
 | 冒烟测试件       | `游戏\wx-minigame-operator\冒烟测试\脚本\`（脚本/ 53 + 日志/ 10）                                                  | 历次冒烟/标定/单测/harness，含 probe 重裁 9 状态归一化图；2026-11-02 按类型分「脚本/日志」两目录                                     |
 | 工作日志        | `游戏\wx-minigame-operator\backup\memory-backup-20261029\`                                        | 10-23~28 原始日志（内容已沉淀入历史册，为避免双源漂移移出活动目录）                                            |
 | 包外开发档案      | `游戏\wx-minigame-operator\开发文档\` + `游戏\wx-minigame-operator\归档\`                                                    | 主档/方案/规范/审查/留痕/交接分类存放，目录与归属见 `README.md` §0~§1；2026-11-02 建体系                        |
 
-## 4. 仓库与发布机制
+## 4. 仓库与运行入口
 
 **单仓（2026-11-03 改造，取代 11-02 的两仓方案）**
 
 | 内容 | 位置 | 进仓 |
 |---|---|---|
-| 专家包源码 | `packages\<包名>\` | 是 |
+| 包源码（唯一入口） | `packages\<包名>\` | 是 |
 | 包外文档 | `开发文档\`、`归档\` 等 | 是（截图/备份/日志除外） |
-| 发布产物 | `~\.workbuddy\plugins\...\plugins\` 与 `cache\my-experts\<包名>\<版本>\` | 否，由 `tools\deploy.ps1 -Apply` 一次写两处 |
 
-**发布即生效（2026-11-07 定版）**：一次 `-Apply` 同时写「上架源」和 `installed_plugins.json` 里 `installPath` 指向的「已安装副本」。会话按台账读副本，内容由发布脚本镜像覆盖，不需要去专家中心更新或重装。台账由客户端维护，脚本只读；版本号不对齐、不冻结，真实版本看 `plugin.json` 与 `.deployed.json`。运行时数据一律写包外（见 §5.6），发布时副本被 `/MIR` 整体镜像，写在包内的文件会被删。操作步骤与红线见 `skills/wx-dev/references/release.md`，取舍理由见 `开发文档/方案设计/方案-发布即生效修订-不做版本对齐-2026-11-07.md`。
+**唯一入口（2026-12-28 定版）**：只保留本项目目录一个入口，会话直接从 `packages\wx-minigame-operator\` 加载；不再发布专家包副本（`deploy.ps1`、`release.md` 与 `.workbuddy` 下的旧副本已删）。运行时数据一律写包外（见 §5.6）。
 
 远端 `github.com/shenzhongjun/wx-minigame-operator`（私有）。原包仓已改名 `-legacy` 并归档只读，97 commits / 30 tags 经 `git subtree` 完整并入本仓。
 
-**对齐规则**：文档仓提交信息写「对应专家包版本 vX.Y.Z」。`.gitignore` 排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），基准丢了等于没有回归。
+`.gitignore` 排除运行截图、备份、日志、快捷方式；`回归图片/` 10 张随库跟踪（8.1MB），基准丢了等于没有回归。
 
 ## 5. 包内文档治理规则（2026-11-06 自包内 `管理新规.md` 迁入）
 
@@ -86,17 +85,16 @@
 
 | 包内文件 | 管什么（唯一入口） |
 |---|---|
-| `SKILL.md` | 调度索引 + 跨版本稳定核心：窗口机制、脚本清单、坐标体系、状态判定、通用排错表、指向各 references 的路由；**上限 200 行** |
+| `SKILL.md` | 任务→脚本速查 + 档案路由（必读/用到再查）+ 跨版本稳定核心：窗口机制、执行规则、坐标体系、状态判定、停止条件、通用排错表；**上限 200 行** |
 | `references/coords.md` | **点哪里**：设计坐标表、点击锚点、缩放换算、坐标系语义；游戏标识（appid/区服/版本）在头部 |
 | `references/judges.md` | **怎么认**：主城/页面/弹窗/自动战斗的判定结论与用法、量坐标纪律；OCR 区域/探针阈值参数以 `_wxcore.ps1` 为准，不抄进文档 |
 | `references/ui-map.md` | 界面按钮语义/红线（**零坐标**，坐标指 coords.md、判据指 judges.md） |
 | `references/game-mechanics.md` | 游戏机制与数值、术语对照（消耗/刷新/免费首把/结算落点语义） |
 | `references/run-environment-pitfalls.md` | 运行环境坑全集（执行方式/编码语法/输出捕获/桌面窗口），只收仍会复现的坑 |
-| `references/features/*.md` | 功能流程，每个功能一个文件（目的｜触发｜步骤｜脚本｜坐标引用｜停止条件｜排错） |
-| `references/daily-tasks.md` | 默认每日任务清单（哪些角色做什么、什么顺序；用户口头指令优先） |
+| `references/dungeon-runs.md` | 副本刷取流程（冥渊/圣殿/航路；目的｜触发｜步骤｜脚本｜坐标引用｜停止条件｜排错） |
 | `scripts/_wxcore.ps1` 的 `WxOcrTasks` | OCR 任务定义（区域/kw/minhit）；judges.md 只留判定结论与用法；`wxocr.ps1` 只是薄壳 |
 | 包内 `agents/wx-minigame-operator.md` | 角色纪律（开局协议/致命三坑/熔断/红线） |
-| 包外 `开发文档/历史/版本详录.md` | 发版事实与详录（2026-11-06 前在包内 CHANGELOG.md） |
+| 包外 `开发文档/历史/版本详录.md` | 版本事实与详录（2026-11-06 前在包内 CHANGELOG.md） |
 | `开发文档/历史/开发历史-wx-minigame-operator.md` §6 | 事件根因（1~23 索引，2026-11-08 自包内迁出） |
 | `开发文档/实机留痕/留痕-探针与坐标标定证据-2026-11-06.md` | 标定证据（过程与旧值对比） |
 
@@ -117,7 +115,7 @@
 
 ### 5.3 增长管理
 
-一句话：**各文档只长自己的内容，SKILL.md 是索引不是仓库**——新内容一律进 references 辐条文件（新功能 → `features/<功能名>.md`，SKILL.md 功能路由表加一行），SKILL.md 只以表格加行/路由行吸收，上限 200 行，失效排错行及时删除，同一主题禁新旧两版并存。
+一句话：**各文档只长自己的内容，SKILL.md 是索引不是仓库**——新内容一律进 references 辐条文件（新功能 → `references/<功能名>.md`，SKILL.md「档案路由」与「任务→脚本速查」加一行），SKILL.md 只以表格加行/路由行吸收，上限 200 行，失效排错行及时删除，同一主题禁新旧两版并存。
 
 ### 5.4 机器校验
 
@@ -125,7 +123,7 @@
 
 包外另跑 `skills/doc-governance/scripts/doccheck.ps1`（会跳过 `packages/`，只管包外文档）。**两个 PASS 只是门槛**，人工复查重点两条：① **粒度**——每句是否操作员必需（§5.2 粒度红线，发现实现细节就删或迁出）；② **双源**——同一事实是否两处写全（含文档与脚本头注之间）。包外路径、开发待办、版本史、测试件指针这类分离整改老问题已由分工表和脚本兜底，不必每次全包人工搜。
 
-### 5.5 发版引用扫描（发版 checklist 固定步骤）
+### 5.5 改动后引用扫描
 
 改动任何坐标/阈值/机制值/时间规则后、commit 前：
 1. 从本次版本详录条目提取所有变更的数值关键词（旧值与新值）；
@@ -143,6 +141,9 @@
 
 **已取消的文件**
 
+- 发布机制相关（2026-12-28 取消）：`skills/wx-dev/scripts/deploy.ps1`、`skills/wx-dev/references/release.md`，以及 `~\.workbuddy\plugins\` 下两份专家包副本——以后只有本项目目录 `packages/wx-minigame-operator/` 一个入口，不再发布专家包。
+- 毁灭之塔刷取：2026-12-19 停刷并删塔链，2026-12-28 清除包内坐标、机制与界面残留，别再补回。
+- 包内 `references/daily-tasks.md`：2026-12-28 删除。每日任务安排每天由用户在提示词里直接下达，不再设默认清单。
 - 包内 `CHANGELOG.md`：2026-11-06 迁至 `开发文档/历史/版本详录.md`。
 
 **已废弃的脚本与判定方案**

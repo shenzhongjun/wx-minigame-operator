@@ -1,6 +1,6 @@
 ﻿# wxdoclint.ps1 — skill 文档结构校验（开发侧维护工具，操作员不调用）
 # 用途：维护 SKILL.md / references 后运行，机器验证防臃肿规则是否守住。
-# 校验项：① SKILL.md 行数 ≤200（≥180 警戒）② 路由完整性：每个 references 档案（含 features/）
+# 校验项：① SKILL.md 行数 ≤200（≥180 警戒）② 路由完整性：每个 references 档案
 #         必须在 SKILL.md 正文被提及 ③ 输出行数摘要。
 # 退出码：0=通过；1=有违规（先修复再交付）。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File wxdoclint.ps1

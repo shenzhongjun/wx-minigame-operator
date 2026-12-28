@@ -1,5 +1,5 @@
 ﻿# wxpreflight.ps1 — 开局协议预检（2026-10-24 新增，配合 agent 开局协议）
-# 用途：任务开始后、任何画面交互之前运行。校验 skill 档案齐全并打印各文件要点摘要，
+# 用途：任务开始后、任何画面交互之前运行。校验 skill 档案齐全（不打印档案正文、不打印脚本清单），
 #       作为《开局自检报告》的硬凭证。退出码：0=全部就绪；1=有缺失（禁止开工）。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File wxpreflight.ps1
 
@@ -13,8 +13,7 @@ $required = @(
   'references\ui-map.md',
   'references\game-mechanics.md',
   'references\run-environment-pitfalls.md',
-  'references\daily-tasks.md',
-  'references\features\dungeon-runs.md',
+  'references\dungeon-runs.md',
   'assets\btn_auto_off.png',
   'assets\btn_auto_on.png',
   'assets\btn_gear.png'
@@ -30,21 +29,6 @@ foreach ($f in $required) {
   } else {
     Write-Host "[MISS] $f" -ForegroundColor Red
     $missing += $f
-  }
-}
-
-Write-Host ''
-Write-Host '--- scripts/ 清单 ---'
-Get-ChildItem (Join-Path $base 'scripts') -Filter *.ps1 | ForEach-Object { Write-Host "  $($_.Name)" }
-
-Write-Host ''
-Write-Host '--- 各档案要点摘要（前 12 行）---'
-foreach ($f in ($required | Where-Object { $_ -like '*.md' })) {
-  $p = Join-Path $base $f
-  if (Test-Path -LiteralPath $p) {
-    Write-Host "[$f]"
-    Get-Content -LiteralPath $p -TotalCount 12 -Encoding UTF8 | ForEach-Object { Write-Host "  $_" }
-    Write-Host ''
   }
 }
 
@@ -88,5 +72,5 @@ if ($missing.Count -gt 0) {
   $missing | ForEach-Object { Write-Host "  - $_" }
   exit 1
 }
-Write-Host '预检通过：档案齐全。请继续逐文件阅读并输出《开局自检报告》，报告未输出前禁止任何画面交互。'
+Write-Host '预检通过：档案齐全。请读 SKILL.md 与两份必读档案（game-mechanics.md、run-environment-pitfalls.md）开工，其余按「档案路由」用到再查；输出《开局自检报告》前禁止任何画面交互。'
 exit 0
