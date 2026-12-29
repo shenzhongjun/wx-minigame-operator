@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.8.0**（2026-12-28）：操作员按需查档（开局只读 `SKILL.md` + `game-mechanics.md` + `run-environment-pitfalls.md`；`SKILL.md` 新增「任务→脚本速查」与档案路由必读列）、删 `daily-tasks.md`、清理毁灭之塔残留、取消专家包发布（只留项目目录入口）；脚本判定逻辑不变。逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.9.0**（2026-12-29）：开发侧体系整理——`wx-review` 技能归档并转为 `wx-dev` 提交前自检、删除已退役的模板匹配代码与 6 张资产、`doc-governance` 指针口径放宽与 `docrefs` 增强；操作员命令与输出值不变。逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | **唯一入口**：`packages/wx-minigame-operator/`；直接按这个目录加载，不发布副本（2026-12-28 定版） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind 等）、references 6 份（含 dungeon-runs.md 1 篇）、agent 定义 1 份；提交记录看 `git log` |
