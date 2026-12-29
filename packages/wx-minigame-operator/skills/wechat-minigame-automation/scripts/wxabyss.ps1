@@ -5,7 +5,7 @@
     [int]$ChaosWaitSec = 15,
     [double]$GapSec = 1.5
 )
-# wxabyss.ps1 — 进深渊（冥渊）导航链（2026-12-26 新增，待实机验证；坐标全部出自 coords.md，零新增标定）
+# wxabyss.ps1 — 进深渊（冥渊）导航链（2026-12-26 新增；坐标全部出自 coords.md，零新增标定）
 # 前提：当前在主城（起点由上游/操作员保证，本脚本不做起点 OCR 守卫，与 wxclaim 同口径）。
 # IN : 主城画面；客户区由 Assert-WxDesignSize 对齐到设计尺寸 1138x708（不符自动调回，调不回 exit 7）。
 # OUT: 主城 → 左上世界地图入口(82,109) → 等 GapSec → 世界地图「冥渊」(276,342)

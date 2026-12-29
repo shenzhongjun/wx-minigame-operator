@@ -10,21 +10,6 @@ $WX_DESIGN_H = 708
 $WX_CLIENT_W = $WX_DESIGN_W         # 兼容旧名，含义等同设计基准
 $WX_CLIENT_H = $WX_DESIGN_H
 $WX_WINDOW_TITLE = '勇士之心'        # 窗口标题匹配针
-$WX_BTN_X0 = 194; $WX_BTN_Y0 = 142  # 自动战斗按钮文字+图标区（**2026-11-08 15:4x 重新标定**）
-$WX_BTN_X1 = 254; $WX_BTN_Y1 = 188  #    起因：练习模式战斗画面探针恒 UNKNOWN，实测白像素包围盒=(195,143)-(253,187) 59x45，
-                                    #    与旧常量 (187,138)-(247,183) 整体偏了 8/5 px → 掩码错位、dist 恒 0.9+。
-                                    #    判据改成「先灰度 min-max 归一化再二值化」也没救（0.79/0.90 仍不命中），
-                                    #    因为病根是位置不是亮度。三张模板已按新区域从实拍重裁（61x47）。
-                                    #    用户 2026-11-08 判断「按钮是半透明的，背景一换就不像」——这条仍成立，
-                                    #    以后若跨场景再失配，先查包围盒漂移，再查亮度。
-# ---- 齿轮（设置）按钮区（2026-11-02 00:0x 用户令新增，作为"战斗画面"的第二证据）----
-# 用户口径：**只要是战斗画面，必然有齿轮 + 自动战斗这两个按钮**。
-# 齿轮是**单态**（自动战斗开/关时齿轮都一样），只需一张模板，比两态自动按钮少一半故障面。
-# 2026-11-08 15:4x 重标定：实测白像素包围盒 (211,77)-(237,103) 27x27，旧常量 (202,69)-(232,99)
-#   同样偏了 8px；模板按新区域 30x29 重裁（四周各留 1px 容错）。
-$WX_GEAR_X0 = 209; $WX_GEAR_Y0 = 76
-$WX_GEAR_X1 = 238; $WX_GEAR_Y1 = 104
-$WX_BTN_CLICK_X = 224; $WX_BTN_CLICK_Y = 181   # ⚠️ 已作废（v1.1.10 锚点=(215,172)）；仅存留勿用
 # 微信小游戏内嵌标题栏（客户区顶部白条「勇士之心」+胶囊按钮）：固定高度，不随窗口缩放。
 # 2026-10-26 wxcanvas.ps1 实测两尺寸（650x431 / 1967x1192）chrome 均=55px 坐实。
 # 设计基准 1138x708 的 0-54 行即此标题栏；游戏画布=设计 55-707 行（653px 高，等比缩放）。
@@ -381,90 +366,4 @@ function Get-DesignRegion {
     return $dst
 }
 
-# ---- 资产目录（包内相对定位，禁止绝对路径）----
-function Get-WxAssetsDir { Join-Path (Split-Path -Parent $PSScriptRoot) 'assets' }
 
-# ---- 自动战斗按钮模板匹配（唯一判据=按钮文字；与血量/tip/底色零关系）----
-function Get-WxBmpMask([System.Drawing.Bitmap]$b, [int]$ox, [int]$oy, [int]$w = 0, [int]$h = 0) {
-    # w/h 省略时用自动战斗按钮区尺寸（历史调用点零改动）；传值则按指定尺寸取样（齿轮等其它模板用）
-    if ($w -le 0) { $w = $WX_BTN_X1 - $WX_BTN_X0 + 1 }
-    if ($h -le 0) { $h = $WX_BTN_Y1 - $WX_BTN_Y0 + 1 }
-    $m = New-Object bool[] ($w * $h)
-    for ($y = 0; $y -lt $h; $y++) { for ($x = 0; $x -lt $w; $x++) {
-        $c = $b.GetPixel($ox + $x, $oy + $y)
-        if ($c.R -gt 170 -and $c.G -gt 170 -and $c.B -gt 170) { $m[$y * $w + $x] = $true }
-    } }
-    return $m
-}
-function Get-WxJaccard($a, $b) {
-    $inter = 0; $uni = 0
-    for ($i = 0; $i -lt $a.Count; $i++) {
-        if ($a[$i] -or $b[$i]) { $uni++ }
-        if ($a[$i] -and $b[$i]) { $inter++ }
-    }
-    if ($uni -eq 0) { return 1.0 }
-    return 1.0 - ($inter / $uni)
-}
-
-# ---- 容差匹配距离（2026-11-08 19:2x 新增，根治窗口缩放诱发的一像素错位）----
-# 为什么需要：Get-WxJaccard 要求像素**完全重合**，白掩码只占区域 15~20%，对 1px 错位极端敏感——
-#   同一张图人为平移 1px，实测 0.000 → 0.520（横）/0.472（纵）。而窗口不是设计尺寸时，1px 错位是必然的：
-#     ① Get-DesignBitmap 抓图起点用 Round(OFFX)，左右黑边 0.51px 被取整成 1px，整幅左移半像素；
-#     ② raw 1023 → 设计 1138 是非整数倍（×1.11241），最近邻按 1.1124 复制行列，局部相位在 0~1.1px 摆动，
-#        所以错位**不是整体统一平移**，容差搜索的 dx/dy 补偿不掉。
-#   ⇒ 实测窗口 1024x642（S=0.899）自动按钮 Jaccard 0.481（离阈值 0.60 只剩 0.12），加 1px 容差后 0.024。
-# 算法：双向 F1，双方各自的像素只要落在对方 r 像素邻域内就算命中；返回 1-F1（越小越像）。
-#   不用显式膨胀数组（省一次分配）：逐点查邻域即可，白点约 500 个，单次约 15~30ms。
-# 实测分离度（1px）：正样本 0.000~0.079 / 负样本（主城、选角页、关卡详情页）0.888~1.000。
-function Get-WxTolDist {
-    param($live, $tpl, [int]$w, [int]$h, [int]$r = 1)
-    $nl = 0; $nt = 0; $hitL = 0; $hitT = 0
-    for ($y = 0; $y -lt $h; $y++) {
-        $y0 = $y - $r; if ($y0 -lt 0) { $y0 = 0 }
-        $y1 = $y + $r; if ($y1 -ge $h) { $y1 = $h - 1 }
-        for ($x = 0; $x -lt $w; $x++) {
-            $i = $y * $w + $x
-            $lv = $live[$i]; $tv = $tpl[$i]
-            if (-not $lv -and -not $tv) { continue }
-            $x0 = $x - $r; if ($x0 -lt 0) { $x0 = 0 }
-            $x1 = $x + $r; if ($x1 -ge $w) { $x1 = $w - 1 }
-            if ($lv) {
-                $nl++
-                if ($tv) { $hitL++ }
-                else {
-                    $found = $false
-                    for ($yy = $y0; $yy -le $y1 -and -not $found; $yy++) {
-                        $base = $yy * $w
-                        for ($xx = $x0; $xx -le $x1; $xx++) { if ($tpl[$base + $xx]) { $found = $true; break } }
-                    }
-                    if ($found) { $hitL++ }
-                }
-            }
-            if ($tv) {
-                $nt++
-                if ($lv) { $hitT++ }
-                else {
-                    $found = $false
-                    for ($yy = $y0; $yy -le $y1 -and -not $found; $yy++) {
-                        $base = $yy * $w
-                        for ($xx = $x0; $xx -le $x1; $xx++) { if ($live[$base + $xx]) { $found = $true; break } }
-                    }
-                    if ($found) { $hitT++ }
-                }
-            }
-        }
-    }
-    if ($nl -eq 0 -or $nt -eq 0) { return 1.0 }
-    $p = $hitL / $nl; $rc = $hitT / $nt
-    if (($p + $rc) -eq 0) { return 1.0 }
-    return 1.0 - (2 * $p * $rc / ($p + $rc))
-}
-function Import-WxBtnTemplates {
-    $a = Get-WxAssetsDir
-    $gw = $WX_GEAR_X1 - $WX_GEAR_X0 + 1; $gh = $WX_GEAR_Y1 - $WX_GEAR_Y0 + 1
-    @{
-        Off  = Get-WxBmpMask (New-Object System.Drawing.Bitmap "$a\btn_auto_off.png") 0 0
-        On   = Get-WxBmpMask (New-Object System.Drawing.Bitmap "$a\btn_auto_on.png") 0 0
-        Gear = Get-WxBmpMask (New-Object System.Drawing.Bitmap "$a\btn_gear.png") 0 0 $gw $gh
-    }
-}

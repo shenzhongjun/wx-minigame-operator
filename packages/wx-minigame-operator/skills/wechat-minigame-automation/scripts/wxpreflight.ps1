@@ -13,10 +13,7 @@ $required = @(
   'references\ui-map.md',
   'references\game-mechanics.md',
   'references\run-environment-pitfalls.md',
-  'references\dungeon-runs.md',
-  'assets\btn_auto_off.png',
-  'assets\btn_auto_on.png',
-  'assets\btn_gear.png'
+  'references\dungeon-runs.md'
 )
 
 $missing = @()

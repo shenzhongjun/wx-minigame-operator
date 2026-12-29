@@ -43,7 +43,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | `references/judges.md` | **怎么认**：主城/页面/弹窗/自动战斗的判定结论与用法（OCR 区域/阈值参数在 `_wxcore.ps1`） | 用到再查 |
 | `references/ui-map.md` | 界面按钮语义与红线地图（零坐标） | 用到再查 |
 | `references/dungeon-runs.md` | 副本刷取流程（冥渊/圣殿/航路） | 用到再查 |
-| `scripts/` `assets/` | 全部脚本；自动战斗模板图 | — |
+| `scripts/` | 全部脚本 | — |
 | 专家包 `wx-minigame-operator` | 角色纪律：开局协议/致命三坑/熔断/红线 | — |
 
 先查路由里的对应档案；查不到或两份说法打架 → 停手问用户，不猜不试错。

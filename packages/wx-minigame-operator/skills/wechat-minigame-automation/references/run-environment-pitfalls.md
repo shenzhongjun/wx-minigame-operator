@@ -9,6 +9,7 @@
 > ⚠️ 平台已从系统层面关闭沙箱，下面几条权限/拦截类限制**可能已消失**。遇到拦再按写的处置，别预判它一定生效。
 
 - **会话 ExecutionPolicy=Restricted**：直接跑 .ps1 必报「禁止运行脚本」。一律子进程：`powershell -NoProfile -ExecutionPolicy Bypass -File <脚本> <参数>`。
+- **包内脚本一律用 Windows PowerShell 5.1 跑，不要用 PowerShell 7（pwsh）**：必须先拉起 5.1 子进程再调脚本，写法固定为 `& "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <脚本> <参数>`。
 - **子进程必加 `-WindowStyle Hidden`**（事故定版）：不加会弹出可见蓝色控制台，抢前台+遮挡游戏窗口 → OCR 读空、点击落空、用户被骚扰。
 - **WorkBuddy 工具层限制**（逻辑：AI 工具对「从工具 A 拉起解释器 B」有安全拦截；沙箱关闭后可能已消失）：
  - PowerShell 工具里 `powershell` 不在 PATH（CommandNotFoundException）→ 用绝对路径 `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`；包内脚本一律用绝对路径字面量拉子进程，不依赖 PATH；
