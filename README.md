@@ -1,6 +1,6 @@
 # wx-minigame-operator 项目启动卡
 
-> 本文件只做导航，不放规则。规则各自只有一份：文档类在 `skills/doc-governance`，代码与开发流程在 `skills/wx-dev`，审查在 `skills/wx-review`。
+> 本文件只做导航，不放规则。规则各自只有一份：文档类在 `skills/doc-governance`，代码、开发流程与提交前自检在 `skills/wx-dev`。
 > 项目根：`C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator`；项目内路径一律相对项目根书写。
 > 当前主包：**v1.8.0**；最新当前状态以 `开发文档/开发文档-wx-minigame-operator.md`（主档）§1.3、版本事实以 `开发文档/历史/版本详录.md` 为准。
 
@@ -17,7 +17,7 @@
 | 了解项目、当前状态、架构结论、质量红线 | `开发文档/开发文档-wx-minigame-operator.md` §1、§6 |
 | 写/改/新建/改名/归档任何 .md、文档体检、规则冲突谁为准 | 加载 `skills/doc-governance`，先按「省钱五条」走（权威顺序见其 §6） |
 | 改代码、实现待办 | 加载 `skills/wx-dev` |
-| 改完审查 | 新会话加载 `skills/wx-review` |
+| 改完代码做提交前自检 | `skills/wx-dev` 的 `references/verify.md` §4 清单 |
 | 领开发任务、查活跃待办 | `开发文档/待办/待办清单.md`（唯一活跃入口） |
 | 查历史、里程碑、ADR、事故史 | `开发文档/历史/开发历史-wx-minigame-operator.md` |
 | 查动手前的方案与取舍 | `开发文档/方案设计/` |
@@ -34,7 +34,7 @@
 |---|---|
 | `开发文档/` | 包外开发档案（主档、历史、方案、规范、审查、留痕、交接、待办） |
 | `packages/` | 专家包源码（唯一真相） |
-| `skills/` | AI 技能源码（doc-governance / wx-dev / wx-review） |
+| `skills/` | AI 技能源码（doc-governance / wx-dev） |
 | `冒烟测试/` | 一次性测试与标定脚本 |
 | `测试图片集/` | 运行截图（15天）+ 标定（15天）+ 回归（永久）+ 回归清单 |
 | `归档/` | 已完成、不再修改的一次性产物 |

@@ -29,8 +29,8 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 
 **写端**
 
-1. **一个事实一个家**：只在一处写全；别处一律删掉，不许改写成「见 X」。
-2. **只有入口能放链接**：全项目只有 `README.md` 和目录级「一行一篇」清单算合法导航；正文里出现「见/详见/参见」却没给出可执行信息，一律当垃圾删。
+1. **一个事实一个家**：只在一处写全；别处默认整段删掉重复内容，不改写成摘要，也不拿「见 X」充数。
+2. **指针非必要不留**：`README.md` 和目录级「一行一篇」清单是入口导航，正常放链接；正文里只有不留指针会让人看不懂上下文或找不到必读内容时才留短指针，否则直接删。
 3. **一篇一个答案**：主档答「现在是什么」，历史册答「当时发生了什么」，方案答「为什么这么选」，留痕答「实测数据」。混了就拆。
 4. **迁移即删除**：搬完内容，原章节连标题一起删，不留空壳、不留「已废弃」尾巴。删前确认 git 已提交，git 就是兜底。
 5. **同类事件记录超过 10 篇**，必须配一张单行清单（日期｜一句话结论｜文件名），否则不许逐篇读。
@@ -44,18 +44,20 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 
 ## 3. 优先用脚本
 
-脚本路径一律用 `Join-Path $PSScriptRoot 'scripts\<脚本名>'` 拼，不猜当前目录。
+脚本一律用绝对路径调用；不要在 agent 终端里依赖 `$PSScriptRoot` 或当前工作目录。
 
 ```powershell
+$docScripts = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\skills\doc-governance\scripts'
+
 # 新建；默认预览，加 -Create 才落盘
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docnew.ps1') -Type 交接 -Topic "主题" -Source 开发体
 
-# 改名/移动：先只扫引用，用户确认后才 -Apply
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docrefs.ps1 -Pattern "旧文件名"
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\docrefs.ps1 -Pattern "旧文件名" -Replace "新文件名" -Apply
+# 改名/移动：先只扫引用，用户确认后才 -Apply（只替换 Markdown 正文和 .ps1 的 # 头注行）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docrefs.ps1') -Pattern "旧文件名"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docrefs.ps1') -Pattern "旧文件名" -Replace "新文件名" -Apply
 
-# 体检；0 违规是唯一验收标准
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\doccheck.ps1
+# 体检；先看脚本范围内是否 0 违规，再人工核对脚本不管的项
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'doccheck.ps1')
 ```
 
 ## 4. 标准动作
@@ -66,11 +68,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\doccheck.ps1
 - **删除文件**：`docrefs` 扫引用 → 清单给用户确认 → 优先移入系统回收站 → 同步入口和引用 → `doccheck`。
 - **改名/移动**：`docrefs` 扫引用 → 清单给用户 → `git mv` → `docrefs -Apply` → `doccheck`。
 - **归档**：仍有内容在指导行为就不归档；归档只迁位置，不改正文。
-- **体检**：违规当场改，不攒账。
+- **体检**：脚本范围内违规当场改，不攒账。`doccheck` 的 `0 违规` 只代表它覆盖的检查项通过；它不查包内、`skills/` 断链、图片禁用泛词、超 10 篇事件清单、超 200 行拆分，这些项必须人工核对，不能把 `0 违规` 当成全规则通过。
 
 ## 5. 红线
 
-1. 一个事实只写一次。别处不得复述，也不得改写成「见 X」；发现两处“唯一真相”就停手报用户。
+1. 一个事实只写一次全量。别处默认删掉重复，不留摘要；只有不留指针会让人看不懂上下文或找不到必读内容时才留短指针。发现两处“唯一真相”就停手报用户。
 2. 没有引用扫描结果，不改名、不移动。
 3. 归档 ≠ 瘦身。瘦身必须真删（删前确认 git 已提交）；归档只迁位置，不改正文。
 4. 本技能不改代码、不改脚本行为；脚本头注里的文档引用（路径、章节号、文件名）随文档改动直接同步，其余脚本问题只报告。
@@ -119,6 +121,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\doccheck.ps1
 
 1. 先确认文档类型和事实唯一归属，只改该改的文件与段落；无关内容保持原样，使用最小改动。
 2. 活文档更新为当前结论；事件记录保留当时事实，不因口径变化或文风优化而重写。
-3. 修改时检查受影响的标题、术语、状态、入口和引用。不得制造第二份真相，也不得用「见 X」替代本应删除的重复内容。
+3. 修改时检查受影响的标题、术语、状态、入口和引用。不得制造第二份真相；重复内容默认整段删，仅在不留指针会妨碍理解或定位必读内容时保留短指针。
 4. 删除过时内容时，连同不再需要的标题一起删；不留空壳、重复版、摘要版或「已废弃」尾巴。
 5. 完成后只汇报实际变更、检查结果和待裁决事项；不把写作过程或自检过程写进文档。

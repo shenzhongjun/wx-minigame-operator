@@ -13,10 +13,10 @@
 ```powershell
 # 1) 找窗口
 Get-Process WeChatAppEx | Select-Object Id,MainWindowTitle
-# 2) 客户区复位到设计尺寸 1138x708
-powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File skills\wx-dev\scripts\wxresize.ps1 -Pid2 <pid>
+# 2) 客户区复位到设计尺寸 1138x708（-Pid2 可省，省略时按窗口标题自动找游戏窗口）
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File skills\wx-dev\scripts\wxresize.ps1
 # 3) 截归一化图（不要加 -Raw）
-powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <包>\wxshot.ps1 -Out <输出png> -OX -1 -Pid2 <pid>
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\wxshot.ps1 -Out <输出png> -OX -1 -Pid2 <pid>
 #   输出位置固定放 测试图片集/标定图片/，命名 场景-内容-日期.png
 ```
 
@@ -44,7 +44,7 @@ skills\wx-dev\scripts\wxwhitebox.ps1 -Img <png> -Mode gold -X0 .. -Y0 .. -X1 .. 
 ## 3. 实点验证
 
 ```powershell
-...\wxclick.ps1 -Pid2 <pid> -Steps "x:y:1500"
+packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\wxclick.ps1 -Pid2 <pid> -Steps "x:y:1500"
 ```
 
 - 点完立刻 `wxshot` 截图，确认画面按预期变化。

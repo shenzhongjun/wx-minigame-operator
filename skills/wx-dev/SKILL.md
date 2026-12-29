@@ -5,7 +5,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 # 开发执行速查
 
-> v0.6（2026-12-28）：规则唯一真相在 `references/` 与包内档案；项目根 `README.md` 只做导航。验证策略、写码坑见 `references/`。唯一入口是项目内 `packages/wx-minigame-operator/`，不发布外部副本；发版 = 用户批准后改版本号 + commit + tag + push。
+> v0.8（2026-12-29）：wx-review 技能归档至 `归档/技能-wx-review-20261229/`，审查清单转入 `references/verify.md` §4 提交前自检，第三闸改为会话内自检；留痕归操作员会话按包内 agent 模板写，开发侧不新建。v0.7（2026-12-28）：回归闸写清「审计只出表、逐张对照清单期望、4 张体力图专用补核」，退出码 0 不算通过；标定命令写全包内脚本路径并注明 wxresize 的 `-Pid2` 可省；明确开发会话只在收尾跑一次 doccheck。规则唯一真相在 `references/` 与包内档案；项目根 `README.md` 只做导航。唯一入口是项目内 `packages/wx-minigame-operator/`，不发布外部副本；发版 = 用户批准后改版本号 + commit + tag + push。
 
 ## 0. 开局自检
 
@@ -14,9 +14,9 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 3. 疑似操作员正在跑任务 → 改包内文件前先停下问用户（包目录就是运行入口，直接改的就是正在用的文件）。
 4. 文档操作按「写哪种文档」分流，不一刀切加载 `doc-governance`：
    - 动包内 .md → 守主档 §5：§5.1 文件分工（别弄坏结构）、§5.2 粒度红线（只写操作员必需的结果和结论），改完跑 `skills/wx-dev/scripts/wxdoclint.ps1`。
-   - 写交接/留痕/方案/接口契约 → 一律用 `skills/doc-governance/scripts/docnew.ps1` 生成：命名、目录、头注都在模板里；默认预览，确认后加 `-Create` 才落盘。代码审查文档不由开发会话写（走 wx-review 专门会话）。
+   - 写交接/方案/接口契约 → 一律用 `skills/doc-governance/scripts/docnew.ps1` 生成：命名、目录、头注都在模板里；默认预览，确认后加 `-Create` 才落盘。自检结论与遗留风险写进交接文档。留痕归操作员会话按包内 agent 模板写，开发侧不写留痕、不用脚本新建。
    - 更新包外活文档（待办清单、版本详录、对照表、主档）→ 就地最小改动，保持既有结构。
-   - 其余文档操作（改名、移动、归档、删除、体检、归属拿不准）→ 加载 `doc-governance`；定期文档治理放专门会话做，开发会话不主动做。
+   - 其余文档操作（改名、移动、归档、删除、体检、归属拿不准）→ 加载 `doc-governance`；定期文档治理放专门会话做，开发会话不主动做。开发会话**开局不跑 doccheck 基线**，只在收尾三道闸时跑一次（见 §1③）；开局先跑基线并报告违规数，是 doc-governance 专门会话的动作。
 
 ## 1. 四步流水线
 
@@ -40,11 +40,11 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 | 闸 | 工具 | 标准 |
 |---|---|---|
-| 离线回归 | 回归图片集 + 回归清单.md（复现：`冒烟测试\脚本\regress-baseline-audit-20261103.ps1`） | 全绿 |
+| 离线回归 | 审计脚本出三张表，逐张对照 `测试图片集/回归清单.md` §二期望；4 张体力图按 §二末 wxstamnum 专用命令补核（复现：`冒烟测试\脚本\regress-baseline-audit-20261103.ps1`） | 实际输出与期望逐张吻合；脚本不自动判过，退出码 0 不算通过 |
 | 文档体检 | `doc-governance` 的 `doccheck.ps1` | 0 违规 |
-| 代码审查 | 新会话加载 `wx-review` | 无 P0；风险须用户接受 |
+| 提交前自检 | `references/verify.md` §4 清单；`.ps1` 过 `devbom.ps1`、包内 .md 过 `wxdoclint.ps1` | 受影响项逐条过；未实机标「待实测」，遗留风险写进交接文档 |
 
-用户明确接受“本会话自审”时，必须写明风险；否则审查要在干净会话做。
+自检在开发会话内按 `references/verify.md` §4 完成；拿不准的问题，以及涉钱、账号安全改动，先停手问用户。
 
 ### ④ 发版与收尾
 
@@ -77,4 +77,4 @@ OCR 判据的实机验收固定在客户区 **1138×708** 一档（2026-12-08 �
 |---|---|
 | `skills/wx-dev/scripts/devbom.ps1` | `.ps1` BOM + Parser 双校验；支持单件、目录、全仓和 `-FixBom` |
 | `skills/wx-dev/scripts/wxdoclint.ps1` | 包内文档结构校验（SKILL.md 行数/路由完整性/坐标泄漏） |
-| `skills/wx-dev/scripts/` 下 `wxwhitebox` `wxrecrop` `wxresize` `wxautostate` | 标定与诊断工具（2026-11-19 自包内迁入；库引用指向包内源码，仅工作区可用，操作员不调用） |
+| `skills/wx-dev/scripts/` 下 `wxwhitebox` `wxresize` | 标定与诊断工具（库引用指向包内源码，仅工作区可用，操作员不调用） |
