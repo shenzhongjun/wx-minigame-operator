@@ -57,7 +57,7 @@ $fitSize = Confirm-WxDesignSize -Pid2 0
 if ($fitSize.Action -eq 'NOWINDOW') {
   Write-Host '[SKIP] 游戏窗口未开，跳过尺寸对齐（开窗后必须补跑预检）'
 } elseif ($fitSize.Ok) {
-  $sizeTag = if ($fitSize.Action -eq 'RESIZED') { '[FIX ]' } else { '[OK  ]' }
+  $sizeTag = if ($fitSize.Action -in @('RESIZED', 'MOVED')) { '[FIX ]' } else { '[OK  ]' }
   Write-Host "$sizeTag 客户区 $($fitSize.W)x$($fitSize.H)（设计 $($WX_DESIGN_W)x$($WX_DESIGN_H)）"
 } else {
   Write-Host "[FAIL] $($fitSize.Message)，禁止开工" -ForegroundColor Red

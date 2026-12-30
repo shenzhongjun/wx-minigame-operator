@@ -19,7 +19,11 @@ if ([math]::Abs(($tw / $WX_DESIGN_W) - ($th / $WX_DESIGN_H)) -gt 0.025) {
     "ERR: 目标尺寸 ${tw}x${th} 与设计基准 $($WX_DESIGN_W)x$($WX_DESIGN_H) 长宽比不符，坐标换算不成立。退出"
     exit 3
 }
-if ($geo.W -eq $tw -and $geo.H -eq $th) { "ALREADY: 客户区已是目标尺寸，无需调整"; exit 0 }
+if ($geo.W -eq $tw -and $geo.H -eq $th) {
+    $pos = Confirm-WxWindowPosition -h $hwnd
+    if ($pos.Ok) { "ALREADY: 客户区已是目标尺寸（$($pos.Message)）"; exit 0 }
+    "ERR: $($pos.Message)"; exit 2
+}
 
 if ([WXCommon]::IsIconic($hwnd)) { [WXCommon]::ShowWindow($hwnd, 9) | Out-Null; Start-Sleep -Milliseconds 500; "restored from minimized" }
 if ([WXCommon]::IsZoomed($hwnd)) { [WXCommon]::ShowWindow($hwnd, 9) | Out-Null; Start-Sleep -Milliseconds 500; "restored from maximized" }
@@ -40,8 +44,9 @@ Start-Sleep -Milliseconds 800
 $geo2 = Get-ClientGeometry $hwnd
 "after: client=$($geo2.W)x$($geo2.H) origin=$($geo2.OX),$($geo2.OY) (target ${tw}x${th})"
 if ([math]::Abs($geo2.W - $tw) -le 2 -and [math]::Abs($geo2.H - $th) -le 2) {
-    "RESIZE_OK: 客户区已回到目标尺寸±2px（相对坐标自动换算，无需重标定）"
-    exit 0
+    $pos = Confirm-WxWindowPosition -h $hwnd
+    if ($pos.Ok) { "RESIZE_OK: 客户区已回到目标尺寸±2px，窗口在工作区内（$($pos.Message)）"; exit 0 }
+    "ERR: $($pos.Message)"; exit 2
 }
 "RESIZE_MISMATCH: 回读 $($geo2.W)x$($geo2.H) 与目标 ${tw}x${th} 差超 2px（DPI 取整/窗口样式异常），人工检查"
 exit 2

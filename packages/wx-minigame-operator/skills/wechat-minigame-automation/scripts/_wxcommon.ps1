@@ -41,8 +41,11 @@ public class WXCommon {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] public static extern bool AdjustWindowRect(ref RECT r, uint style, bool menu);
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int nIndex);
+  [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
   public static IntPtr Found = IntPtr.Zero;      // 标题匹配命中的窗口
   public static IntPtr Fallback = IntPtr.Zero;   // pid 下第一个可见窗口（兜底）
   public static int TargetPid = 0;
@@ -201,13 +204,61 @@ function Test-WxMinClientW([int]$clientW) {
     return $true
 }
 
-# ---- 运行尺寸强制对齐（2026-12-08 用户定版：只按设计尺寸 1138x708 运行）----
-# 任务入口统一调用 Assert-WxDesignSize：客户区不是设计尺寸就自动调回，调不回来由调用方 exit 7。
-#   · 已达标：只多一次 GetClientRect，约 10ms
-#   · 不符：先还原（最小化/最大化状态改不了尺寸）→ 按 chrome 差值 SetWindowPos → 等 800ms 回读
-#   · 回读差超容差就重试，共 2 次；仍不符返回 Ok=$false（禁止带错尺寸继续点）
-# 只动窗口尺寸与位置：带 SWP_NOZORDER(0x0004) 不改 Z 序、带 SWP_NOACTIVATE(0x0010) 不激活窗口
-#   （缺 NOACTIVATE 时 SetWindowPos 会顺带把目标窗口激活，抢走操作员当前焦点，2026-12-08 修）。
+# ---- 窗口位置夹紧到所在显示器工作区（2026-12-30 新增）----
+# 纯计算目标左上角：窗口比工作区窄/矮时收进工作区，比工作区还大时贴左上。
+function Get-WxClampedWindowPoint {
+    param([int]$WinL, [int]$WinT, [int]$WinR, [int]$WinB, [int]$WorkL, [int]$WorkT, [int]$WorkR, [int]$WorkB)
+    $winW = $WinR - $WinL
+    $winH = $WinB - $WinT
+    $targetX = $WinL
+    $targetY = $WinT
+    if ($winW -gt ($WorkR - $WorkL)) { $targetX = $WorkL }
+    elseif ($WinL -lt $WorkL) { $targetX = $WorkL }
+    elseif ($WinR -gt $WorkR) { $targetX = $WorkR - $winW }
+    if ($winH -gt ($WorkB - $WorkT)) { $targetY = $WorkT }
+    elseif ($WinT -lt $WorkT) { $targetY = $WorkT }
+    elseif ($WinB -gt $WorkB) { $targetY = $WorkB - $winH }
+    [pscustomobject]@{ X = $targetX; Y = $targetY; Moved = ($targetX -ne $WinL -or $targetY -ne $WinT) }
+}
+
+# 回读窗口外框确认完整落在工作区内（留 Tolerance 容边框像素）；失败明确返回 Ok=$false，由上层 exit 7 停手。
+function Confirm-WxWindowPosition {
+    param([IntPtr]$h, [int]$WaitMs = 300, [int]$Tolerance = 2)
+    if ($h -eq [IntPtr]::Zero) { return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; Message = 'window handle is zero' } }
+    if ([WXCommon]::IsIconic($h)) { [WXCommon]::ShowWindow($h, 9) | Out-Null; Start-Sleep -Milliseconds 300 }
+    $wr = New-Object WXCommon+RECT
+    [WXCommon]::GetWindowRect($h, [ref]$wr) | Out-Null
+    $mon = [WXCommon]::MonitorFromWindow($h, 2)  # MONITOR_DEFAULTTONEAREST
+    $mi = New-Object WXCommon+MONITORINFO
+    $mi.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($mi)
+    if ($mon -eq [IntPtr]::Zero -or -not [WXCommon]::GetMonitorInfo($mon, [ref]$mi)) {
+        return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; Message = 'GetMonitorInfo failed, cannot verify work area' }
+    }
+    $wk = $mi.rcWork
+    $cl = Get-WxClampedWindowPoint -WinL $wr.L -WinT $wr.T -WinR $wr.R -WinB $wr.B -WorkL $wk.L -WorkT $wk.T -WorkR $wk.R -WorkB $wk.B
+    if (-not $cl.Moved) {
+        return [pscustomobject]@{ Ok = $true; Action = 'OK'; Message = "pos=$($wr.L),$($wr.T)" }
+    }
+    # SWP_NOSIZE(0x0001)|SWP_NOZORDER(0x0004)|SWP_NOACTIVATE(0x0010)=0x0015：只移位置，不改尺寸、不抢焦点。
+    $setOk = [WXCommon]::SetWindowPos($h, [IntPtr]::Zero, $cl.X, $cl.Y, 0, 0, 0x0015)
+    Start-Sleep -Milliseconds $WaitMs
+    $wr2 = New-Object WXCommon+RECT
+    [WXCommon]::GetWindowRect($h, [ref]$wr2) | Out-Null
+    $inWork = ($wr2.L -ge ($wk.L - $Tolerance)) -and ($wr2.T -ge ($wk.T - $Tolerance)) -and
+              ($wr2.R -le ($wk.R + $Tolerance)) -and ($wr2.B -le ($wk.B + $Tolerance))
+    if ($setOk -and $inWork) {
+        Write-Host "FIX: 窗口外框越界已移回工作区 ($($wr.L),$($wr.T)) -> ($($wr2.L),$($wr2.T))"
+        return [pscustomobject]@{ Ok = $true; Action = 'MOVED'; Message = "pos=$($wr2.L),$($wr2.T)" }
+    }
+    return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; Message = "窗口仍在工作区外（rect=$($wr2.L),$($wr2.T),$($wr2.R),$($wr2.B)；work=$($wk.L),$($wk.T),$($wk.R),$($wk.B)，SetWindowPos=$setOk）" }
+}
+
+# ---- 运行尺寸与可见位置强制对齐（2026-12-08 定尺寸；2026-12-30 补位置夹紧）----
+# 任务入口统一调用 Assert-WxDesignSize：客户区须为设计尺寸 1138x708，且窗口外框须在工作区内；调不回来 exit 7。
+#   · 尺寸已达标：仍查一次窗口位置（修复「尺寸对、右边在屏幕外」直接放行的漏洞），位置正常只多一次 GetWindowRect
+#   · 尺寸不符：先还原（最小化/最大化状态改不了尺寸）→ 按 chrome 差值 SetWindowPos → 等 800ms 回读，再夹紧位置
+#   · 回读差超容差就重试，共 2 次；尺寸或位置仍不符返回 Ok=$false（禁止带错尺寸/越界位置继续点）
+# 只动窗口尺寸与位置：带 SWP_NOZORDER(0x0004) 不改 Z 序、带 SWP_NOACTIVATE(0x0010) 不激活窗口。
 # -Img 离线验图路径不调用本函数（没有实时窗口）。
 function Confirm-WxDesignSize {
     param([int]$Pid2 = 0, [int]$Tolerance = 2, [int]$WaitMs = 800, [int]$MaxAttempts = 2)
@@ -217,7 +268,16 @@ function Confirm-WxDesignSize {
     }
     $geo = Get-ClientGeometry $h
     if ([math]::Abs($geo.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geo.H - $WX_DESIGN_H) -le $Tolerance) {
-        return [pscustomobject]@{ Ok = $true; Action = 'OK'; W = $geo.W; H = $geo.H; Attempts = 0; Message = "client=$($geo.W)x$($geo.H)" }
+        $pos = Confirm-WxWindowPosition -h $h
+        if (-not $pos.Ok) {
+            return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; W = $geo.W; H = $geo.H; Attempts = 0; Message = $pos.Message }
+        }
+        $geoNow = Get-ClientGeometry $h
+        if ([math]::Abs($geoNow.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geoNow.H - $WX_DESIGN_H) -le $Tolerance) {
+            $act = if ($pos.Action -eq 'MOVED') { 'MOVED' } else { 'OK' }
+            return [pscustomobject]@{ Ok = $true; Action = $act; W = $geoNow.W; H = $geoNow.H; Attempts = 0; Message = "client=$($geoNow.W)x$($geoNow.H); $($pos.Message)" }
+        }
+        $geo = $geoNow
     }
     $before = "$($geo.W)x$($geo.H)"
     $geo2 = $geo
@@ -233,20 +293,24 @@ function Confirm-WxDesignSize {
         Start-Sleep -Milliseconds $WaitMs
         $geo2 = Get-ClientGeometry $h
         if ([math]::Abs($geo2.W - $WX_DESIGN_W) -le $Tolerance -and [math]::Abs($geo2.H - $WX_DESIGN_H) -le $Tolerance) {
-            Write-Host "FIX: 客户区 $before -> $($geo2.W)x$($geo2.H)（第 $attempt 次，目标 $($WX_DESIGN_W)x$($WX_DESIGN_H)）"
-            return [pscustomobject]@{ Ok = $true; Action = 'RESIZED'; W = $geo2.W; H = $geo2.H; Attempts = $attempt; Message = "client=$($geo2.W)x$($geo2.H)" }
+            $pos = Confirm-WxWindowPosition -h $h
+            if (-not $pos.Ok) {
+                return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; W = $geo2.W; H = $geo2.H; Attempts = $attempt; Message = $pos.Message }
+            }
+            Write-Host "FIX: 客户区 $before -> $($geo2.W)x$($geo2.H)（第 $attempt 次，目标 $($WX_DESIGN_W)x$($WX_DESIGN_H)）；$($pos.Message)"
+            return [pscustomobject]@{ Ok = $true; Action = 'RESIZED'; W = $geo2.W; H = $geo2.H; Attempts = $attempt; Message = "client=$($geo2.W)x$($geo2.H); $($pos.Message)" }
         }
     }
     return [pscustomobject]@{ Ok = $false; Action = 'FAIL'; W = $geo2.W; H = $geo2.H; Attempts = $MaxAttempts; Message = "client=$($geo2.W)x$($geo2.H) 与设计 $($WX_DESIGN_W)x$($WX_DESIGN_H) 不符（已尝试 $MaxAttempts 次）" }
 }
 
-# 一行式入口：找不到窗口只告警（交给脚本原有窗口检查），尺寸对不齐返回 $false（调用方 exit 7）。
+# 一行式入口：找不到窗口只告警（交给脚本原有窗口检查），尺寸或位置对不齐返回 $false（调用方 exit 7）。
 function Assert-WxDesignSize {
     param([int]$Pid2 = 0)
     $fit = Confirm-WxDesignSize -Pid2 $Pid2
     if ($fit.Action -eq 'NOWINDOW') { Write-Host 'WARN: 窗口未找到，跳过尺寸对齐'; return $true }
     if (-not $fit.Ok) {
-        Write-Host "ERR: 窗口尺寸无法对齐设计尺寸（$($fit.Message)）"
+        Write-Host "ERR: 窗口尺寸或位置无法对齐（$($fit.Message)）"
         return $false
     }
     return $true
