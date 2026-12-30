@@ -65,7 +65,7 @@ function Invoke-WxPopupGuard {
 
 # ================= 等状态状态机（唯一去抖/等待处；2026-12-27 收束改版）=================
 # 轮询 Invoke-WxScreenJudge，直到到目标页 / 弹窗处置 / 体力交回 / 超时。
-# 参数：-TargetPage "SETTLE"（等结算）或 "BATTLE"（等进图，BATTLE_ON/OFF 都算到）或具体页面值
+# 参数：-TargetPage "SETTLE"（等结算）或 "BATTLE"（等进图，BATTLE_ON/OFF 都算到）或具体页面值；-TimeoutSec 按真实墙钟秒数计
 # Result 取值：
 #   OK          已到目标页（State 形如 PAGE:SETTLE）
 #   TIMEOUT     超时（画面干净，可重试）
@@ -90,7 +90,8 @@ function Wait-WxState {
         [switch]$VerifyLogin,
         [switch]$AllowRevive
     )
-    $t = 0; $popStreak = 0; $stamStreak = 0; $unkStreak = 0
+    $popStreak = 0; $stamStreak = 0; $unkStreak = 0
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $j = Invoke-WxScreenJudge -Pid2 $Pid2
     while ($true) {
         if ($j.Err) { return (New-WxWaitResult -Result "ERR" -State "ERR" -Detail $j.Err) }
@@ -107,8 +108,8 @@ function Wait-WxState {
             $popStreak++
             if ($popStreak -ge $PopupConfirmN) {
                 $g = Invoke-WxPopupGuard -Pid2 $Pid2 -Judge $j -VerifyLogin:$VerifyLogin -AllowRevive:$AllowRevive
-                if ($g.Verdict -eq "OK") { $popStreak = 0; $t += 3 }
-                elseif ($g.Verdict -eq "NONE") { $popStreak = 0; $t += 1 }
+                if ($g.Verdict -eq "OK") { $popStreak = 0 }
+                elseif ($g.Verdict -eq "NONE") { $popStreak = 0 }
                 elseif ($g.Verdict -eq "LOGIN") { return (New-WxWaitResult -Result "LOGIN" -State $label -Detail "cls=$($g.Cls)") }
                 elseif ($g.Verdict -eq "REVIVE") { return (New-WxWaitResult -Result "REVIVED" -State $label -Detail "cls=$($g.Cls)") }
                 else { return (New-WxWaitResult -Result "POPUP_STOP" -State $label -Detail "cls=$($g.Cls)$(if ($g.Err) { " err=$($g.Err)" })") }
@@ -132,8 +133,13 @@ function Wait-WxState {
         }
 
         Start-Sleep -Seconds 1
-        $t += 1
-        if ($t -ge $TimeoutSec) { return (New-WxWaitResult -Result "TIMEOUT" -State $label) }
+        if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
+            # 超时前补读一次最新画面，避免把本轮 OCR 前采到的旧标签报给调用方
+            $jf = $null
+            try { $jf = Invoke-WxScreenJudge -Pid2 $Pid2 } catch { $jf = $null }
+            if ($jf -and -not $jf.Err) { $label = "$($jf.Kind):$($jf.Value)" }
+            return (New-WxWaitResult -Result "TIMEOUT" -State $label)
+        }
         $j = Invoke-WxScreenJudge -Pid2 $Pid2
     }
 }

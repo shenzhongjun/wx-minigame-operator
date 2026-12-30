@@ -17,14 +17,15 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 登录 / 重登 | `wxrelogin.ps1` | `-Char N`；走到 `PAGE:TOWN` 算成功 |
 | 切角色 | `wxcharsel.ps1` | `-Char N -StartGame`；1~4 第一屏、5~8 第二屏 |
 | 进深渊（冥渊） | `wxabyss.ps1` | `-Card dark`（默认，暗之魔域-3）/`entrance3`/`flame`/`forest`/`entrance6`/`ice`；链尾已开自动，接着跑 `wxgrind` |
-| 进远古副本 | `wxtemple.ps1` | `-Dungeon temple`（默认，堕落圣殿）/`empire`（帝国试验场）/`ruins`（暗精灵遗迹）；链尾已开自动，接着跑 `wxgrind` |
+| 进远古副本 | `wxtemple.ps1` | `-Dungeon temple`（默认，堕落圣殿）/`empire`（帝国试验场）/`ruins`（暗精灵遗迹）；链尾已开自动：要连刷接 `wxgrind`，只打一把等结算用 `wxwait -Target SETTLE` |
 | 进航路 | `wxhanglu.ps1` | 无选图参数；链尾已开自动，接着跑 `wxgrind` |
 | 连着刷（再来一次循环） | `wxgrind.ps1` | `-Rounds N -AutoRetry`；exit 5 资源停、exit 2 结算超时（多半体力刷完） |
 | 商城每日免费（羽毛+体力） | `wxclaim.ps1` | 无业务参数 |
 | 金银宝库每日扫荡 | `wxbaoku.ps1` | 无业务参数 |
 | 公会签到 | `wxguildsign.ps1` | `-Kind Diamond/Normal/Super` |
 | 读主城顶栏体力 | `wxstamnum.ps1` | 输出 `STAMINA=当前/上限` |
-| 看当前画面 | `wxprobe.ps1` | 输出 `SCREEN=<类别>:<值>` |
+| 看当前画面（单次只读，看一眼就返回） | `wxprobe.ps1` | 输出 `SCREEN=<类别>:<值>` |
+| 等一段目标画面（别循环 probe；只等不点再来一次） | `wxwait.ps1` | `-Target SETTLE/BATTLE/TOWN/CHARSEL`；exit 0 到目标 / 2 超时 / 5 体力·门票 3 连确认；单段等待用，连刷用 `wxgrind` |
 | 补开自动战斗 | `wxautoensure.ps1` | 各链自带，一般不用手调 |
 | 关「点击空白处」领奖窗 | `wxblankclose.ps1` | 读到才点，读不到不点 |
 | 点一串坐标 | `wxclick.ps1` | `-Steps "x:y:延迟;w:ms;auto"` |
@@ -126,7 +127,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 判定结论（主城、页面、自动战斗、弹窗分类）**全部在 `judges.md`**，本文件不重复；OCR 区域与阈值参数在 `_wxcore.ps1`。
 
 - **认画面只有一条路**：`Invoke-WxScreenJudge`（`wxprobe` 只是打印它）。
-- **动画面只有一条路**：`_wxflow` 的 `Invoke-WxPopupGuard`（弹窗处置）与 `Wait-WxState`（等状态）。
+- **动画面只有一条路**：`_wxflow` 的 `Invoke-WxPopupGuard`（弹窗处置）与 `Wait-WxState`（等状态；操作员不直接调库，等目标画面调 `wxwait.ps1`，别再循环冷启 `wxprobe`）。
 - 各业务脚本不再自己写像素/OCR 判定。模板匹配只在开发侧标定工具里用，业务链不再依赖它。
 
 ## 单角色停止条件
