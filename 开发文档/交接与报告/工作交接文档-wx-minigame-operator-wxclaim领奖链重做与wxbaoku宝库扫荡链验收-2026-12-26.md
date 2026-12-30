@@ -1,7 +1,7 @@
 # 工作交接文档 · 领奖链 / 宝库扫荡链 / 公会签到链与关窗收敛 · 2026-12-26
 
 > 活跃待办唯一入口：`开发文档/待办/待办清单.md`（本文件不另起待办表）。
-> 同日 wxabyss 进深渊链另有交接：`开发文档/交接/工作交接文档-wx-minigame-operator-wxabyss进深渊链与chaostime判据-2026-12-26.md`。
+> 同日 wxabyss 进深渊链另有交接：`开发文档/交接与报告/工作交接文档-wx-minigame-operator-wxabyss进深渊链与chaostime判据-2026-12-26.md`。
 
 ## 一、当前代码形态（包 `packages/wx-minigame-operator/skills/wechat-minigame-automation/`）
 

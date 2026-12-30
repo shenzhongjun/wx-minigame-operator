@@ -51,9 +51,16 @@ $legacySchemeNames = @(
   '方案-开发岗形态-技能而非专家-2026-11-07.md',
   '方案-文档单一归属整改-BOM校验与开发侧内容迁移-2026-11-07.md'
 )
+# 交接与报告目录混放「交接文档-」「开发报告-」；2026-12-30 前命名的存量「工作交接文档-」不改名豁免
+$legacyHandoffBefore = '2026-12-30'
+function Test-LegacyHandoff([string]$Name) {
+  if (-not $Name.StartsWith('工作交接文档-')) { return $false }
+  $m = [regex]::Match($Name, '(\d{4}-\d{2}-\d{2})\.md$')
+  return ($m.Success -and $m.Groups[1].Value -lt $legacyHandoffBefore)
+}
 $eventRules = @(
   [pscustomobject]@{ Dir = '开发文档\实机留痕'; Prefix = '留痕-'; Pattern = '^留痕-.+-\d{4}-\d{2}-\d{2}\.md$' },
-  [pscustomobject]@{ Dir = '开发文档\交接'; Prefix = '工作交接文档-wx-minigame-operator-'; Pattern = '^工作交接文档-.+-\d{4}-\d{2}-\d{2}\.md$' },
+  [pscustomobject]@{ Dir = '开发文档\交接与报告'; Prefix = '交接文档-'; Pattern = '^(交接文档|开发报告)-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\代码审查'; Prefix = '代码审查-'; Pattern = '^代码审查-.+-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\方案设计'; Prefix = '方案-'; Pattern = '^方案-.+-(未落地|已落地)-\d{4}-\d{2}-\d{2}\.md$' },
   [pscustomobject]@{ Dir = '开发文档\接口规范'; Prefix = '接口契约-'; Pattern = '^接口契约-.+-\d{4}-\d{2}-\d{2}\.md$' }
@@ -65,14 +72,16 @@ foreach ($rule in $eventRules) {
   $isScheme = $rule.Dir -eq '开发文档\方案设计'
   foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
     if ($isScheme -and $legacySchemeNames -contains $f.Name) { continue }
+    if (Test-LegacyHandoff $f.Name) { continue }
     if ($f.Name -match $rule.Pattern) { continue }
     $fixed = Fix-DateFormat $f.Name
+    $keepsMixed = ($rule.Dir -eq '开发文档\交接与报告' -and ($fixed.StartsWith('交接文档-') -or $fixed.StartsWith('开发报告-')))
     if ($isScheme) {
       $fixed = $fixed -replace '^优化方案-', '方案-'
       if ($fixed -notlike '方案-*') { $fixed = '方案-' + $fixed }
       $fixed = [regex]::Replace($fixed, '-(未落地|已落地)(?=-\d{4}-\d{2}-\d{2}\.md$)', '')
       $fixed = [regex]::Replace($fixed, '-\d{4}-\d{2}-\d{2}\.md$', '-未落地$&')
-    } elseif ($fixed -notlike ($rule.Prefix + '*')) {
+    } elseif (-not $keepsMixed -and $fixed -notlike ($rule.Prefix + '*')) {
       $fixed = $rule.Prefix + $fixed
     }
     $rel = ($rule.Dir + '\' + $f.Name).Replace('\', '/')
@@ -130,6 +139,7 @@ foreach ($rule in $eventRules) {
   $d = Join-Path $Root $rule.Dir
   if (-not (Test-Path $d)) { continue }
   foreach ($f in (Get-ChildItem -LiteralPath $d -File -Filter *.md)) {
+    if (Test-LegacyHandoff $f.Name) { continue }
     $dm = [regex]::Match($f.Name, '(\d{4}-\d{2}-\d{2})\.md$')
     if (-not $dm.Success) { continue }
     if ($dm.Groups[1].Value -lt $NoteFrom) { continue }

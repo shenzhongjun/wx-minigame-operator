@@ -2,13 +2,13 @@
 # 用途：新建文档时自动算日期、拼合规文件名、落对应目录、填头注骨架，避免手敲日期出错。
 # 铁律参考：命名规范见 skills/doc-governance/SKILL.md §6（活文档不带日期，事件记录才带日期）。
 # 用法：
-#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体
-#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 交接 -Topic "主题" -Source 开发体 -Create
+#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 交接文档 -Topic "主题" -Source 开发体
+#   powershell -NoProfile -ExecutionPolicy Bypass -File docnew.ps1 -Type 开发报告 -Topic "主题" -Source 开发体 -Create
 # 退出码：0=成功（预览或已创建）；1=参数非法；2=目标已存在。
 
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('交接', '代码审查', '方案', '接口契约')]
+  [ValidateSet('交接文档', '开发报告', '代码审查', '方案', '接口契约')]
   [string]$Type,
 
   [Parameter(Mandatory = $true)]
@@ -37,21 +37,37 @@ $date = Get-Date -Format 'yyyy-MM-dd'
 $srcLabel = if ($Source) { $Source } else { '（填写：开发体 / 用户）' }
 
 switch ($Type) {
-  '交接' {
-    $dir = '开发文档\交接'
-    $name = "工作交接文档-wx-minigame-operator-$Topic-$date.md"
+  '交接文档' {
+    $dir = '开发文档\交接与报告'
+    $name = "交接文档-$Topic-$date.md"
     $body = @(
-      "# 工作交接文档 · $Topic · $date",
+      "# 交接文档 · $Topic · $date",
       '',
-      "> 会话：$srcLabel",
+      "> 会话：$srcLabel（活未干完，交下轮接手）",
       "> 上一份：",
       "> 活跃待办唯一入口：``开发文档/待办/待办清单.md``（本文件不另起待办表）",
       '',
-      '## 一、版本状态',
+      '## 一、当前状态',
       '',
-      '## 二、本次完成',
+      '## 二、已完成与关键事实',
       '',
-      '## 三、认知沉淀（给下一轮的人）'
+      '## 三、下轮接手先做清单'
+    )
+  }
+  '开发报告' {
+    $dir = '开发文档\交接与报告'
+    $name = "开发报告-$Topic-$date.md"
+    $body = @(
+      "# 开发报告 · $Topic · $date",
+      '',
+      "> 会话：$srcLabel（活已干完）",
+      "> 相关版本/提交：",
+      '',
+      '## 一、完成结论与范围',
+      '',
+      '## 二、改动与验证结果',
+      '',
+      '## 三、遗留风险与指针'
     )
   }
   '代码审查' {

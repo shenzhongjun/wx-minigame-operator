@@ -101,7 +101,7 @@
 
 ```
 你是智能体开发员。先读这份交接：
-开发文档/交接/工作交接文档-wx-minigame-operator-塔页旧判据清除-OCR扶正待接手-2026-12-19.md
+开发文档/交接与报告/工作交接文档-wx-minigame-operator-塔页旧判据清除-OCR扶正待接手-2026-12-19.md
 再按它指引用 Skill 加载 wx-dev 开发规范与操作员手册（packages/wx-minigame-operator/skills/wechat-minigame-automation/SKILL.md）。
 背景：TOWER_PAGE 误报分支和塔链已删（commit 见 git log 2026-12-19），settlebtn OCR 判据 Invoke-WxSettleProbe 与 wxgrind -SettleOcr 已存在但默认关；今天主线是待办 #35——把 OCR 扶正为 wxgrind 默认判据，并补暗之魔域战斗/结算两张基准图。注意：冒烟脚本目录已完成两轮清理，只剩 regress-baseline-audit、probe-dump-fields、btn-bbox、crop-zoom、btn-offset-survey、wxshotclean 这 6 个常驻件，不要引用 wxsmoke-charsel/wxsmoke-ticketpop/各 *-unit-* 等已删脚本（名单与恢复方式见交接文档 §四.1）。
 要求：先熟悉代码、给 2-3 个扶正方案与影响面，动手前等我确认；不许重新加像素兜底、不许丢金弹窗/体力/复活红线；改完跑 devbom + 19 图离线回归 + wxdoclint；实机验收需要我开窗并在场；commit 可以按语义拆分，push、版本号、tag、deploy 必须等我明确批准。

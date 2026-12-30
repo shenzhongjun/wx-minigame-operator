@@ -5,6 +5,7 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 
 # 文档治理速查
 
+> v1.5（2026-12-30）：事件目录 `开发文档/交接/` 更名 `开发文档/交接与报告/`；新文档分「交接文档-」（交下轮继续做）与「开发报告-」（活已干完），存量 `工作交接文档-` 不改名豁免。
 > v1.4（2026-11-11）：补充写作和已有文档增删改规则。文档规则归位到本技能，项目根 README 只做导航。轻量版，只保留每次必做步骤；例外、坑和详细边界见 `references/operations.md`。
 
 ## 0. 只读启动卡
@@ -38,7 +39,7 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 **读端**
 
 6. 先读 `README.md` 一页表定位，只开一个文件；要跨 3 个以上文件才答得上的问题，派子代理读，只回摘要。
-7. `交接/`、`实机留痕/`、`代码审查/` 是事件记录，默认不读。
+7. `交接与报告/`、`实机留痕/`、`代码审查/` 是事件记录，默认不读。
 
 **自检**：单文件 >200 行 → 拆；标题下 3 行内只有「见 X」→ 空壳，删；同一版本号或数字出现 ≥2 处 → 双源，合并。
 
@@ -50,7 +51,7 @@ description: wx-minigame-operator 项目的文档治理技能。撰写、修改�
 $docScripts = 'C:\Users\zhouyijie\WorkBuddy\游戏\wx-minigame-operator\skills\doc-governance\scripts'
 
 # 新建；默认预览，加 -Create 才落盘
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docnew.ps1') -Type 交接 -Topic "主题" -Source 开发体
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docnew.ps1') -Type 交接文档 -Topic "主题" -Source 开发体   # 活已干完改用 -Type 开发报告
 
 # 改名/移动：先只扫引用，用户确认后才 -Apply（只替换 Markdown 正文和 .ps1 的 # 头注行）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts 'docrefs.ps1') -Pattern "旧文件名"
@@ -83,7 +84,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts '
 **命名**
 
 - 活文档不带日期，固定名字、就地更新；事件记录带 `YYYY-MM-DD`，写完冻结。
-- 事件记录：`<类型>-<主题>-<YYYY-MM-DD>.md`；前缀白名单：`工作交接文档-`、`留痕-`、`代码审查-`、`方案-`、`接口契约-`。
+- 事件记录：`<类型>-<主题>-<YYYY-MM-DD>.md`；前缀白名单：`交接文档-`、`开发报告-`、`留痕-`、`代码审查-`、`方案-`、`接口契约-`。
+- 交接与报告分工（唯一口径）：活还要交接给别人继续做 → `开发文档/交接与报告/` 下用 `交接文档-`；活已干完的收尾记录 → 同目录用 `开发报告-`。存量 `工作交接文档-*`（文件名日期早于 2026-12-30）不改名，`doccheck` 只豁免这部分存量，新写旧前缀一律判违规。
 - 图片（运行截图/标定/回归）：`<页面或对象>-<状态或版式>[-<限定>]-<YYYYMMDD>.<ext>`，全中文、禁「样本/截图/测试/正N」泛词、只写画面不写判据名、改名后同步 `测试图片集/回归清单.md`。
 - 新建方案：`方案-<主题>-未落地-<YYYY-MM-DD>.md`；落地后原地改为 `方案-<主题>-已落地-<YYYY-MM-DD>.md`，保留原日期、正文不动。
 - 存量文档不改名；移动/改名必须先扫引用，改完同步全部引用。
@@ -94,7 +96,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $docScripts '
 1. 包内档案——机器现在怎么跑。
 2. 主档——为什么这么设计、当前结论是什么。
 3. 接口契约——模块拼接的现行约定；方案——当时的设计意图。实现以代码为准。
-4. 留痕/交接——历史快照，只作史料。
+4. 留痕/交接与报告——历史快照，只作史料。
 5. 归档——只读历史。
 
 **编码与边界**
