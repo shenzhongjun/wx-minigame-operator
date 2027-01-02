@@ -645,18 +645,59 @@ function Invoke-WxOcrOnce {
         return (New-WxOcrResult -ExitCode 4 -Err "OCR 区域非法 ($X0,$Y0)-($X1,$Y1)" -Task $Task -Kind $Kind)
     }
 
-    $bw = $X1 - $X0 + 1; $bh = $Y1 - $Y0 + 1
-    $gs = New-Object System.Drawing.Bitmap $bw, $bh
-    for ($y = 0; $y -lt $bh; $y++) {
-        for ($x = 0; $x -lt $bw; $x++) {
-            $c = $bmp.GetPixel($X0 + $x, $Y0 + $y)
-            if ($NoInvert) { $gray = [int](0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B) }
-            else { $gray = 245 - [int](0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B) }
-            if ($gray -lt 0) { $gray = 0 }
-            if ($gray -gt 255) { $gray = 255 }
-            $gs.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($gray, $gray, $gray))
+    # 备图灰度反相交给内嵌 C# 一次性处理（编译结果在同进程只编一次）：纯 PowerShell 逐像素循环无论 GetPixel 还是数组下标都很慢。
+    # 灰度公式、PowerShell [int] 的银行家舍入（MidpointRounding.ToEven）与 clamp 与原实现完全一致；输出 Format24bppRgb（无 alpha）。
+    if (-not ('WxGrayscalePrep' -as [type])) {
+        Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+public static class WxGrayscalePrep {
+    public static Bitmap Convert(Bitmap src, int x0, int y0, int w, int h, bool noInvert) {
+        int bpp = Image.GetPixelFormatSize(src.PixelFormat) / 8;
+        Bitmap work = src;
+        bool own = false;
+        if (bpp < 24) {
+            work = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(work)) g.DrawImage(src, 0, 0, src.Width, src.Height);
+            bpp = 32; own = true;
         }
+        Rectangle rect = new Rectangle(0, 0, work.Width, work.Height);
+        BitmapData sd = work.LockBits(rect, ImageLockMode.ReadOnly, work.PixelFormat);
+        int ss = sd.Stride;
+        byte[] sb = new byte[ss * work.Height];
+        Marshal.Copy(sd.Scan0, sb, 0, sb.Length);
+        work.UnlockBits(sd);
+        if (own) work.Dispose();
+
+        Bitmap dst = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+        BitmapData dd = dst.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, dst.PixelFormat);
+        int ds = dd.Stride;
+        byte[] db = new byte[ds * h];
+        for (int y = 0; y < h; y++) {
+            int srow = (y0 + y) * ss + x0 * (bpp / 8);
+            int drow = y * ds;
+            for (int x = 0; x < w; x++) {
+                int si = srow + x * (bpp / 8);
+                int b = sb[si], g = sb[si + 1], r = sb[si + 2];
+                int sum = (int)Math.Round(0.299 * r + 0.587 * g + 0.114 * b, MidpointRounding.ToEven);
+                int gray = noInvert ? sum : 245 - sum;
+                if (gray < 0) gray = 0;
+                if (gray > 255) gray = 255;
+                int di = drow + x * 3;
+                db[di] = (byte)gray; db[di + 1] = (byte)gray; db[di + 2] = (byte)gray;
+            }
+        }
+        Marshal.Copy(db, 0, dd.Scan0, db.Length);
+        dst.UnlockBits(dd);
+        return dst;
     }
+}
+'@
+    }
+    $bw = $X1 - $X0 + 1; $bh = $Y1 - $Y0 + 1
+    $gs = [WxGrayscalePrep]::Convert($bmp, $X0, $Y0, $bw, $bh, [bool]$NoInvert)
     $bmp.Dispose()
     $big = New-Object System.Drawing.Bitmap ($bw * $F), ($bh * $F)
     $gr = [System.Drawing.Graphics]::FromImage($big)
