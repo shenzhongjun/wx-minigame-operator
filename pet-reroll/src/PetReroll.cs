@@ -493,7 +493,7 @@ namespace PetReroll
                     using (Stream s = asm.GetManifestResourceStream(res))
                     {
                         if (s == null) continue;
-                        // 逻辑名形如 assets.btn_auto_off.png
+                        // 逻辑名形如 assets.qr_guild.png
                         string rel = res.StartsWith("assets.")
                             ? Path.Combine("assets", res.Substring(7))
                             : res;
