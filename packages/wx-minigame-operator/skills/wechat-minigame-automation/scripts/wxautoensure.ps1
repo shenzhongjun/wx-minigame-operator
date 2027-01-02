@@ -4,7 +4,7 @@
 # v2.1 性能重构（v2 首测 6.5s 瓶颈=每次 OCR/点击都新开 powershell 子进程 ~1.5s）：
 #   OCR 改**进程内调用** wxocr.ps1（& 调用，exit 语义已实测安全 2026-10-28：不终止调用方）；
 #   点击改**进程内** mouse_event+ConvertTo-ScreenPoint，每次点击前重读几何。
-# 判定不变：wxocr -Task autobtn（区域 (175,158)-(275,195) F=12，取消自动=ON / 自动战斗=OFF，N=3 容错）
+# 判定：wxocr -Task autobtn（区域 (175,158)-(275,195) F=12，取消自动=ON / 自动战斗=OFF，容 2 字：池命中≥2，ON 须带取/消、OFF 须带战/斗且不含取/消）
 #   OFF → 点按钮锚点 (215,172)（两态同位，1178×744 素材图红框目验定版）→ 重读验证；ON → 成功。
 #   UNKNOWN/读空（转场黑屏）→ 继续轮询。超时 TimeoutSec → FAIL exit 3；点击超 3 次 → FAIL exit 4。
 # 安全（事件11 教训）：每次点击前必须有 fresh OCR=OFF；ON 优先判定，杜绝把已开的点关。

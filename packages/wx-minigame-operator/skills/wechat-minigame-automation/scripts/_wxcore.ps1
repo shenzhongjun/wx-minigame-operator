@@ -339,10 +339,10 @@ function Test-WxTicketPopup {
     if ($n1 -ge 3) { return [pscustomobject]@{ Hit = $true; Raw = "$($o.Raw)"; Err = "" } }
 
     $o2 = Invoke-WxOcr -Pid2 $Pid2 -Img $Img -X0 $t.x0 -Y0 $t.y0 -X1 $t.x1 -Y1 $t.y1 -F 12
-    if ($o2.Err) { return [pscustomobject]@{ Hit = ($n1 -ge 2); Raw = "$($o.Raw)"; Err = "" } }
+    if ($o2.Err) { return [pscustomobject]@{ Hit = ($n1 -ge 1); Raw = "$($o.Raw)"; Err = "" } }
     $n2 = & $cnt "$($o2.Raw)"
     $raw = if ($o.Raw -ne "" -and $o2.Raw -ne "") { "$($o.Raw)|$($o2.Raw)" } else { "$($o.Raw)$($o2.Raw)" }
-    return [pscustomobject]@{ Hit = (($n1 -ge 2) -or ($n2 -ge 2)); Raw = $raw; Err = "" }
+    return [pscustomobject]@{ Hit = (($n1 -ge 1) -or ($n2 -ge 1)); Raw = $raw; Err = "" }
 }
 
 # ============ 体力/门票弹窗语义复核（2026-11-08 新增，待办 #1）============
@@ -489,11 +489,11 @@ $script:WxOcrAvailable = $null
 
 $script:WxOcrTasks = @{
     autobtn = @{ x0 = 175; y0 = 158; x1 = 275; y1 = 195; kind = 'auto'; f = 12 }
-    charsel = @{ x0 = 0; y0 = 56; x1 = 200; y1 = 115; kind = 'kw'; kw = '选择角色' }
+    charsel = @{ x0 = 0; y0 = 56; x1 = 200; y1 = 115; kind = 'kw'; kw = '选择角色'; minhit = 2 }
     # 旧 town 任务（读左上角「选角」二字，区 (140,150)-(270,205)）已于 2026-12-19 删除：
     #   窄区域零容错，实机反复读空（11-24、12-11、12-18、12-19 均有留痕），主城身份统一由
     #   Test-WxTownPage（顶部/底部各四按钮 OCR 命中≥2）+ 探针 TOWN_PAGE 负责。
-    server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 3 }
+    server = @{ x0 = 488; y0 = 447; x1 = 638; y1 = 492; kind = 'kw'; kw = '巨龙山脉'; minhit = 2 }
     # 页面名称区（2026-11-10 新增）：主城点进去的、带返回键的页面，返回键右侧必定显示该页面名称。
     # 三框 × 三倍数 **合并**（join）：OCR 对「框尺寸 × 放大倍数」极敏感，而且会给出"错的非空结果"——
     #   同一张公会页在 S=1.0 下 F=8 读成「厶厶」、F=6/F=12/F=16 才读成「公会」；副本页反过来
@@ -520,8 +520,8 @@ $script:WxOcrTasks = @{
     #   卡片实测边界 x≈408-760、y≈147-588（1138×708 设计坐标），标题文字 (515,171)-(613,190)；
     #   区域四边都留了余量（左沿 445 避开物品图标的白框，右沿 675 收在卡片内，上下各留 25px）。
     #   只取标题行不取「数量：N」行：全服公告横幅会压在数量行上，而标题行不被压。
-    #   F=6 实测读「冥渊邀请函」，F=8 会丢字读成「冥渊请函」，F=12 又能读全 → 判据用 2 字容错，见 judges.md。
-    ticketpop = @{ x0 = 445; y0 = 145; x1 = 675; y1 = 205; kind = 'kw'; kw = '邀请函'; minhit = 2; f = 6 }
+    #   F=6 实测读「冥渊邀请函」，F=8 会丢字读成「冥渊请函」，F=12 又能读全 → 判据用容 2 字（minhit=1，邀/请/函 任中 1 字即过）。
+    ticketpop = @{ x0 = 445; y0 = 145; x1 = 675; y1 = 205; kind = 'kw'; kw = '邀请函'; minhit = 1; f = 6 }
     # 「点击空白处关闭」提示带（2026-11-18 标定）：弹窗底部白色小字，出现即说明该弹窗可点空白关掉。
     #   文字带实测 (506,625)-(644,642)（7 字，宽 138 高 17），区域四边留边后取 (490,606)-(660,660)。
     #   **区域中心 (575,633) 就是关闭点**——点字上仍在弹窗内，即使命也照样关闭，故不必另标点击坐标。
@@ -691,8 +691,10 @@ function Invoke-WxOcrOnce {
     $hit = $false; $cls = ""
     if ($Kind -eq 'auto') {
         $cls = "UNKNOWN"
-        if (Test-WxKwHit $text '取消自动') { $cls = "ON" }
-        elseif (Test-WxKwHit $text '自动战斗') { $cls = "OFF" }
+        # 容 2 字（池命中≥2）+ 防互判：两词共享「自动」，ON 须另带「取/消」，OFF 须带「战/斗」且不含「取/消」
+        $hasQuXiao = $text.Contains('取') -or $text.Contains('消')
+        if ((Test-WxKwHit $text '取消自动' 2) -and $hasQuXiao) { $cls = "ON" }
+        elseif ((Test-WxKwHit $text '自动战斗' 2) -and -not $hasQuXiao -and ($text.Contains('战') -or $text.Contains('斗'))) { $cls = "OFF" }
     } elseif ($Kind -eq 'kw') {
         $kw = $TaskDef.kw
         $minhit = 0; if ($TaskDef -and $TaskDef.Contains('minhit')) { $minhit = $TaskDef.minhit }

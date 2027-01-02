@@ -46,13 +46,13 @@ $GI_KIND = @{
     Normal  = @(363, 582)       # 未实测（三卡等距外推）
     Super   = @(807, 582)       # 未实测（三卡等距外推）
 }
-$GI_TITLE_KW = '公会'                   # 公会页标题关键字（pagetitle 任务已内置区域）
+$GI_TITLE_KW = '公会'                   # 公会页标题关键字（pagetitle 任务已内置区域；容 1 字 → minhit=1，含「公」或「会」其一即过）
 
 $shotPath = "$env:TEMP\wx-verify\guildsign_fail.png"
 
 function Get-GsTitle() {
     $oTitle = Invoke-WxOcr -Pid2 $Pid2 -Task pagetitle
-    return @{ Raw = "$($oTitle.Raw)"; IsGuild = (Test-WxKwHit "$($oTitle.Raw)" $GI_TITLE_KW) }
+    return @{ Raw = "$($oTitle.Raw)"; IsGuild = (Test-WxKwHit "$($oTitle.Raw)" $GI_TITLE_KW 1) }
 }
 
 function Stop-GsFail([string]$step, [string]$detail) {
