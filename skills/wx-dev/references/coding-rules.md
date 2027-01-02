@@ -43,7 +43,7 @@
 
 **判定标准：输入同一张图，输出逐字不变——变了就是漂移，不算通过。**
 
-- 离线回归：审计脚本（`冒烟测试\脚本\regress-baseline-audit-20261103.ps1`）出三张表，逐张对照 `测试图片集/回归清单.md` §二期望，全部吻合（原主城体力 topbarstam 已删，不再单独补核）。审计脚本不自动判过，退出码 0 不等于通过。
+- 离线回归：跑 `skills\wx-dev\scripts\wxregress.ps1`（25 张图的探针 `Screen`/`Popup`/`Retry` + OCR `Tasks` 自动断言，期望见脚本 `$cases` 与 `测试图片集/回归清单.md` §二）。改单块功能用 `-Group <组>`（或逗号多组）选跑，不带 `-Group` 为全量；脚本自己判过：全过 exit 0、有失败 exit 2、参数错 exit 4、引擎不可用 exit 7。
 - 回归未覆盖处：离线逐图对比（`wxprobe/wxpopup -Img <截图>`，改动前后 STATE / POPUP 输出逐字相同，含 OCR 中文）+ 实机完整链 `EXIT=0`（`-Perf` 对比耗时，默认关，别常驻打印）。
 
 ## 实测经验（数据留痕）

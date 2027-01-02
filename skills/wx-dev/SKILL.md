@@ -40,7 +40,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 | 闸 | 工具 | 标准 |
 |---|---|---|
-| 离线回归 | 审计脚本出三张表，逐张对照 `测试图片集/回归清单.md` §二期望（复现：`冒烟测试\脚本\regress-baseline-audit-20261103.ps1`） | 实际输出与期望逐张吻合；脚本不自动判过，退出码 0 不算通过 |
+| 离线回归 | 跑 `skills\wx-dev\scripts\wxregress.ps1`（25 图探针+OCR 自动断言；默认全量，局部用 `-Group stamina/town/battle/settle/charsel/popup` 或逗号多组，映射见 `verify.md` §2） | 脚本自动判过：全过 exit 0；有失败 exit 2（参数错 4、引擎不可用 7） |
 | 文档体检 | `doc-governance` 的 `doccheck.ps1` | 0 违规 |
 | 提交前自检 | `references/verify.md` §4 清单；`.ps1` 过 `devbom.ps1`、包内 .md 过 `wxdoclint.ps1` | 受影响项逐条过；未实机标「待实测」，遗留风险写进开发报告 |
 

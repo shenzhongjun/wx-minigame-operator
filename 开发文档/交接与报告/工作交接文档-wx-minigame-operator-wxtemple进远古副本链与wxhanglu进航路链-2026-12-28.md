@@ -44,7 +44,7 @@
 | 3 | `wxtemple.ps1 -Pid2 28880 -Dungeon empire` | 导航四击 → `DUNGEON_POPUP=HIT dungeon=empire name=帝国试验场 raw=[帝国试验场]`；`AUTO_ENSURED elapsed=1.7s clicks=0` | exit 0 |
 | 4 | `wxhanglu.ps1 -Pid2 28880` | 窗口先由 739×492 自动调回 1138×708（`Assert-WxDesignSize`）；导航四击 → `HANGLU_POPUP=HIT raw=[小队突击]`；autobtn 首次 OFF → 点一次自动战斗 → ON；`AUTO_ENSURED elapsed=3.1s clicks=1` | exit 0 |
 
-- 三道闸：`devbom.ps1` 全仓 PASS；`wxdoclint.ps1` PASS；`doccheck.ps1` 0 违规；回归脚本 `regress-baseline-audit-20261103.ps1` exit 0。
+- 三道闸：`devbom.ps1` 全仓 PASS；`wxdoclint.ps1` PASS；`doccheck.ps1` 0 违规；回归脚本 `wxregress.ps1` exit 0。
 
 ### 4. 文档同步
 

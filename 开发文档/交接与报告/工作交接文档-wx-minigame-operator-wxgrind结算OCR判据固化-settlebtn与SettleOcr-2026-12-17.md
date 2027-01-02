@@ -25,7 +25,7 @@
 | `references/judges.md` | 判据表补「结算页 OCR 兜底」一条 |
 | `references/features/dungeon-runs.md` | 冥渊注意事项补「紫场景探针不可信 → 用 `-SettleOcr`」 |
 | `SKILL.md` | 脚本清单 `wxgrind` 行加 `-SettleOcr` |
-| `冒烟测试/脚本/regress-baseline-audit-20261103.ps1` | `$tasks` 加 `settlebtn`，表B 加「结算钮」列，标题改七任务 |
+| `skills/wx-dev/scripts/wxregress.ps1` | `$tasks` 加 `settlebtn`，表B 加「结算钮」列，标题改七任务 |
 | `测试图片集/回归清单.md` | §二 写 `settlebtn` 期望（三张结算 HIT、其余 MISS）、§三 补判据行、§五 记「暗之魔域基准图待人工定标」 |
 | `开发文档/对照表-英文状态与术语中文说明-2026-11-01.md` | 补 `OCR=settlebtn`、`-SettleOcr`、`Invoke-WxSettleProbe` 三行 |
 | `开发文档/待办/待办清单.md` | 新增 #35（P1，待实测） |

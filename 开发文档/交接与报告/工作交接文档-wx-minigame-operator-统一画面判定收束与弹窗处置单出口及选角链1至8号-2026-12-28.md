@@ -45,13 +45,13 @@
   - `wxprobe.ps1`：改统一判定薄壳，参数 `-Pid2 -Img -Debug`（删 `-Quick`）；输出 `SCREEN=<Kind>:<Value>`；`-Debug` 打 `debug: gold=... goldbtn=... stam=... raw=[...]`；Err→`ERR:` + exit ExitCode。
   - `wxpopup.ps1`：代码未改（Invoke-WxPopup 同 API）。
   - **wxrelogin 与 wxcharsel 的选角关系（用户 12-28 追问确认）**：选角色逻辑只有 `wxcharsel.ps1` 一份；wxrelogin 阶段3 是子进程委托 `wxcharsel -Char N -StartGame -SkipGuard`，不重复实现。wxrelogin 阶段3 自己等 charsel OCR 是重登职责，`-SkipGuard` 跳过 wxcharsel 的起点守卫省时间；`wxcharsel -StartGame` 点开始游戏后每 500ms 轮询 `Test-WxTownPage`（上限 15s，只打印 START ok/WARN），wxrelogin 阶段4 用 judge 轮询 `PAGE:TOWN`（上限 TownTimeoutSec）才是权威终态并兜底挂机弹窗。
-- **测试脚本**：`冒烟测试\脚本\regress-baseline-audit-20261103.ps1` 表 A1 改调 judge（列：判定/金/金钮/体/正文），A2 不变；`probe-dump-fields-20261101.ps1` 改调 judge 输出 Screen/Gold/GoldBtn/Stam/Raw。
+- **测试脚本**：`skills\wx-dev\scripts\wxregress.ps1` 表 A1 改调 judge（列：判定/金/金钮/体/正文），A2 不变；`probe-dump-fields-20261101.ps1` 改调 judge 输出 Screen/Gold/GoldBtn/Stam/Raw。
 - **文档同步**：包内 `judges.md`（自动战斗、统一判定表+判序+金色为什么只当门、弹窗分类与 Guard/去抖）、`SKILL.md`（状态判定表改 SCREEN 词表、脚本清单、判定架构段，全文 165 行）、`references/run-environment-pitfalls.md`（第 39/41 条）、`coords.md`（塔行）、`features/dungeon-runs.md`（紫场景段、探针注意）、`agents/wx-minigame-operator.md`（挂机弹窗红线条）；包外 `测试图片集/回归清单.md`（全表按新判定重跑登记）、`开发文档/对照表-*`（§一 SCREEN 表、§二 弹窗与 Guard 结果表、脚本/参数/函数条目）、`开发文档/待办/待办清单.md`（#30 状态改收束后待实测；#35 进展补 12-27 收束）、`开发文档/开发文档-wx-minigame-operator.md`（判定体系行）、`开发文档/接口规范/接口契约-*`（模块层函数名）。
 
 ### 3. 验证结果（均离线，未实机）
 
 - `devbom.ps1`：包内 scripts 27 份 + 冒烟脚本 2 份全部 PASS（BOM+Parser）。
-- `wxdoclint.ps1` PASS；`doccheck.ps1` 0 违规；回归脚本 `regress-baseline-audit-20261103.ps1` exit 0（25 图）。
+- `wxdoclint.ps1` PASS；`doccheck.ps1` 0 违规；回归脚本 `wxregress.ps1` exit 0（25 图）。
 - 关键判定实测（`-Img`）：
   - `暗之魔域-结算-20261219` → `PAGE:SETTLE`（raw 再来一次其它关卡返回城镇）
   - `暗之魔域-战斗-20261219` → `PAGE:BATTLE_ON`（raw 取消自动）
