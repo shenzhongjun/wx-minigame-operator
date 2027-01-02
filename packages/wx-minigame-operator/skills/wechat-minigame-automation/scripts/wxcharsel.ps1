@@ -13,7 +13,7 @@
 # -NoFlip：调用方已人工把目标卡摆到当前屏，跳过归位滚轮和翻页，直接双击卡。
 # 判据：选角页=wxocr charsel；主城=探针 TOWN_PAGE（底层 Test-WxTownPage 身份区 OCR）。
 # OCR 判不了选中态（金框描边）——选卡靠幂等双击（用户定版，勿再提选中态验证）。
-# 前台/最小窗口守卫由 wxclick/wxocr 内置（Confirm-WxForeground / Test-WxMinClientW）。
+# 前台守卫与尺寸对齐（1138x708）由 wxclick/wxocr 内置。
 # ⚠️ 等待策略（2026-10-31 晚，用户现场观察驱动）：点击后只等 400~600ms 让点击生效，随后一律
 #    **轮询 OCR 判定就绪即走**，禁止再硬等固定秒数。原「点选角等 3s / 切屏后等 0.9s 再串行测两屏 /
 #    双击各等 1.5s」是选角段 34s 的主要来源（用户原话：点进游戏后停半天才切屏、切完又过好几秒才点角色）。
@@ -47,8 +47,8 @@ function Invoke-WheelUp([int]$Notches) {
     [WXCommon]::SetForegroundWindow($h) | Out-Null
     Start-Sleep -Milliseconds 350
     if (-not (Confirm-WxForeground $h)) { Write-Host "wheel ERR: game not foreground，拒绝滚轮"; return $false }
+    if (-not (Assert-WxDesignSize $Pid2)) { Write-Host "wheel ERR: 窗口无法对齐到设计尺寸 1138x708，拒绝滚轮"; return $false }
     $geo = Get-ClientGeometry $h
-    if (-not (Test-WxMinClientW $geo.W)) { Write-Host "wheel ERR: window too small ($($geo.W)x$($geo.H))，拒绝滚轮"; return $false }
     $p = ConvertTo-ScreenPoint $geo 570 400
     [WXCommon]::SetCursorPos($p.X, $p.Y) | Out-Null
     Start-Sleep -Milliseconds 250

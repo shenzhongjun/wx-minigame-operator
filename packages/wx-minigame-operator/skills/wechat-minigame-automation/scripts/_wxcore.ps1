@@ -159,9 +159,9 @@ function Invoke-WxScreenJudge {
     if ($Img -ne "") {
         if (-not (Test-Path -LiteralPath $Img)) { return (New-WxJudgeResult -Kind "ERR" -Err "image not found: $Img" -ExitCode 4) }
         $imgBmp = New-Object System.Drawing.Bitmap $Img
-        if (-not (Test-WxMinClientW $imgBmp.Width) -or $imgBmp.Height -lt 550) {
+        if ($imgBmp.Width -lt 200 -or $imgBmp.Height -lt 150) {
             $badW = $imgBmp.Width; $badH = $imgBmp.Height; $imgBmp.Dispose()
-            return (New-WxJudgeResult -Kind "ERR" -Err "image ${badW}x${badH} 过小（宽须>=$($WX_MIN_CLIENT_W)、高须>=550），-Img 需传完整客户端区截图" -ExitCode 4)
+            return (New-WxJudgeResult -Kind "ERR" -Err "image ${badW}x${badH} 过小，-Img 需传完整客户区截图" -ExitCode 4)
         }
         if ($imgBmp.Width -ne $WX_DESIGN_W -or $imgBmp.Height -ne $WX_DESIGN_H) {
             $normBmp = Resize-WxBitmapNearest $imgBmp $WX_DESIGN_W $WX_DESIGN_H
@@ -172,8 +172,8 @@ function Invoke-WxScreenJudge {
         $winH = Find-GameWindow -Pid2 $Pid2
         if ($winH -eq [IntPtr]::Zero) { return (New-WxJudgeResult -Kind "ERR" -Err "window not found (pid=$Pid2)" -ExitCode 1) }
         if (-not (Confirm-WxForeground $winH 'judge')) { return (New-WxJudgeResult -Kind "ERR" -Err "game not foreground，判定拒绝（防抓遮挡物）" -ExitCode 7) }
+        if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { return (New-WxJudgeResult -Kind "ERR" -Err "窗口无法对齐到设计尺寸 1138x708，判定拒读" -ExitCode 7) }
         $geo = Get-ClientGeometry $winH
-        if (-not (Test-WxMinClientW $geo.W)) { return (New-WxJudgeResult -Kind "ERR" -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，判定拒读" -ExitCode 7) }
         $imgBmp = Get-DesignBitmap $geo
         # 遮挡守卫：网格采样整屏纯色 = 最小化/遮挡/锁屏
         $distinct = @{}
@@ -264,9 +264,9 @@ function Invoke-WxPopup {
     if ($Img -ne "") {
         if (-not (Test-Path -LiteralPath $Img)) { return (New-WxPopupResult -ExitCode 4 -Err "image not found: $Img") }
         $bmp = New-Object System.Drawing.Bitmap $Img
-        if (-not (Test-WxMinClientW $bmp.Width) -or $bmp.Height -lt 550) {
+        if ($bmp.Width -lt 200 -or $bmp.Height -lt 150) {
             $badW = $bmp.Width; $badH = $bmp.Height; $bmp.Dispose()
-            return (New-WxPopupResult -ExitCode 4 -Err "image ${badW}x${badH} 过小（宽须>=$($WX_MIN_CLIENT_W)、高须>=550），-Img 需传完整客户端区截图")
+            return (New-WxPopupResult -ExitCode 4 -Err "image ${badW}x${badH} 过小，-Img 需传完整客户区截图")
         }
         if ($bmp.Width -ne $WX_DESIGN_W -or $bmp.Height -ne $WX_DESIGN_H) {
             $norm = Resize-WxBitmapNearest $bmp $WX_DESIGN_W $WX_DESIGN_H
@@ -277,8 +277,8 @@ function Invoke-WxPopup {
         $h = Find-GameWindow -Pid2 $Pid2
         if ($h -eq [IntPtr]::Zero) { return (New-WxPopupResult -ExitCode 1 -Err "window not found (pid=$Pid2)") }
         if (-not (Confirm-WxForeground $h 'popup')) { return (New-WxPopupResult -ExitCode 7 -Err "game not foreground（拉回重试后仍不在前台），弹窗分类拒绝（防抓遮挡物）") }
+        if (-not (Assert-WxDesignSize -Pid2 $Pid2)) { return (New-WxPopupResult -ExitCode 7 -Err "窗口无法对齐到设计尺寸 1138x708，弹窗分类拒读") }
         $geo = Get-ClientGeometry $h
-        if (-not (Test-WxMinClientW $geo.W)) { return (New-WxPopupResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，弹窗分类拒读") }
         $bmp = Get-DesignBitmap $geo
     }
 
@@ -384,10 +384,10 @@ function Invoke-WxStaminaKind {
     if ($tmp -eq "") {
         $h = Find-GameWindow -Pid2 $Pid2
         if ($h -eq [IntPtr]::Zero) { return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "window not found (pid=$Pid2)" } }
-        $geo = Get-ClientGeometry $h
-        if (-not (Test-WxMinClientW $geo.W)) {
-            return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "window too small ($($geo.W)x$($geo.H))" }
+        if (-not (Assert-WxDesignSize -Pid2 $Pid2)) {
+            return [pscustomobject]@{ Kind = "ERR"; Raw = ""; Err = "窗口无法对齐到设计尺寸 1138x708" }
         }
+        $geo = Get-ClientGeometry $h
         $bmp = Get-DesignBitmap $geo
         $tmp = Join-Path $env:TEMP ("wrx_stam_" + [guid]::NewGuid().ToString('N') + ".png")
         $bmp.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -538,16 +538,14 @@ $script:WxOcrTasks = @{
         x0 = 800; y0 = 236; x1 = 1016; y1 = 410; kind = 'kw'; kw = '再来一次'; kw2 = '返回城镇'; minhit = 3
         boxes = @(@(800, 236, 1016, 410, 8), @(800, 236, 1016, 410, 6), @(800, 236, 1016, 410, 10))
     }
-    # 主城顶栏体力数字（2026-12-20 用当日凌晨 169 张 1138×708 实机截图标定，wxstamnum.ps1 专用）：
-    #   读顶部体力条右侧的「当前/上限」，区域 (322,94)-(398,124)，固定 F=8 单框。
-    #   关键反例 d20-001-start.png 真值 160/100（溢出体力合法，调用方禁止加 Cur≤Max 校验）：
-    #   只有 F8 读对；F6/F10 读成「气60/100」、F12 读成「、60/100」（三位被截成两位）。
-    #   故本任务【禁止】配 boxes 多倍数兜底/投票——多框反而会把 160 错读成 60。
-    #   27 张主城帧离线：26 张可被正则 (\d{1,3})/(\d{2,3}) 抽数（噪声前缀可吸收，如「气00/100」→0）；
-    #   唯一失败 d20-049-c1town.png（「每日体力消耗阶段」黄面板+高级魂魄包浮窗遮挡，raw 只剩「[/100]」漏分子）。
-    #   离线同图 OCR 结果恒定，重读无意义；实时路径由 wxstamnum 重新抓帧重读（默认再试 2 次）。
-    #   适用范围：仅主城且顶栏无遮挡；体力弹窗、选角页、战斗、结算页此区没有数字，读空属正常。
-    topbarstam = @{ x0 = 322; y0 = 94; x1 = 398; y1 = 124; kind = 'raw'; f = 8 }
+    # 主城顶栏体力 topbarstam 已于 2027-01-02 按用户决定删除（主城漏读/误读未根治，只保留副本页读体力）。
+    # 副本选择页顶部体力（2027-01-02 标定，样本 4 个取值：体力4.png=10/100，及实机图 37/100、0/100、30/100）：
+    #   该页左侧有「日常副本/远古副本」等菜单，体力资源条在右上。
+    #   原框 (628,85)-(691,106) 过紧：37/100 在 F8 对，但 30/100 在 F8 漏分子读成「/100」。
+    #   改为在亮核框四边外扩 8px 取 (620,77)-(699,114)、固定 F=8：4 个取值全部正则抽出正确值
+    #   （行尾偶带反引号如「30/100`」，在「数字/数字」正则匹配之外，不影响抽数）。
+    #   适用范围：仅副本选择页且右上资源条无遮挡；主城、战斗、结算、弹窗压屏不适用。
+    dungeonpagestam = @{ x0 = 620; y0 = 77; x1 = 699; y1 = 114; kind = 'raw'; f = 8 }
     # 深渊（冥渊）超时空页身份（2026-12-26 标定，同日借 2026-11-08 六卡标定图修正覆盖范围）：
     #   读左下描述区金色标题「超时空」（世界地图→冥渊后到达的「剧情关卡-超时空」页；
     #   同页左侧选中页签也有「超时空」，本框只取底部描述标题，不取页签）。
@@ -635,10 +633,10 @@ function Invoke-WxOcrOnce {
         if (-not (Confirm-WxForeground $hwnd 'OCR')) {
             return (New-WxOcrResult -ExitCode 7 -Err "game not foreground（拉回重试后仍不在前台），OCR 拒读（防抓遮挡物）" -Task $Task -Kind $Kind)
         }
-        $geo = Get-ClientGeometry $hwnd
-        if (-not (Test-WxMinClientW $geo.W)) {
-            return (New-WxOcrResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，OCR 拒读" -Task $Task -Kind $Kind)
+        if (-not (Assert-WxDesignSize -Pid2 $Pid2)) {
+            return (New-WxOcrResult -ExitCode 7 -Err "窗口无法对齐到设计尺寸 1138x708，OCR 拒读" -Task $Task -Kind $Kind)
         }
+        $geo = Get-ClientGeometry $hwnd
         $bmp = Get-DesignBitmap $geo
     }
 
@@ -811,10 +809,10 @@ function Invoke-WxClick {
     if (-not (Confirm-WxForeground $h)) {
         return (New-WxClickResult -ExitCode 7 -Err "game not foreground (拉回重试后仍不在前台)，拒绝点击" -Log @("DONE"))
     }
-    $geo = Get-ClientGeometry $h
-    if (-not (Test-WxMinClientW $geo.W)) {
-        return (New-WxClickResult -ExitCode 7 -Err "window too small ($($geo.W)x$($geo.H) < ${WX_MIN_CLIENT_W} width)，拒绝点击" -Log @("DONE"))
+    if (-not (Assert-WxDesignSize $Pid2)) {
+        return (New-WxClickResult -ExitCode 7 -Err "窗口无法对齐到设计尺寸 1138x708，拒绝点击" -Log @("DONE"))
     }
+    $geo = Get-ClientGeometry $h
     [void]$log.Add("client=$($geo.W)x$($geo.H) origin=$($geo.OX),$($geo.OY) scale=$([math]::Round($geo.S,4))")
 
     foreach ($step in $Steps.Split(";")) {

@@ -23,7 +23,7 @@ description: 勇士之心自动化作业手册（操作方法与排错知识源�
 | 商城每日免费（羽毛+体力） | `wxclaim.ps1` | 无业务参数 |
 | 金银宝库每日扫荡 | `wxbaoku.ps1` | 无业务参数 |
 | 公会签到 | `wxguildsign.ps1` | `-Kind Diamond/Normal/Super` |
-| 读主城顶栏体力 | `wxstamnum.ps1` | 输出 `STAMINA=当前/上限` |
+| 查体力（自动链路） | `wxstamread.ps1` | 先守卫确认起点是主城（非主城零点击退出）→ 冒险-副本 → 连读3次体力一致 → 返回键回主城；输出 `STAMINA_READ=DONE STAMINA=当前/上限` |
 | 看当前画面（单次只读，看一眼就返回） | `wxprobe.ps1` | 输出 `SCREEN=<类别>:<值>` |
 | 等一段目标画面（别循环 probe；只等不点再来一次） | `wxwait.ps1` | `-Target SETTLE/BATTLE/TOWN/CHARSEL`；exit 0 到目标 / 2 超时 / 5 体力·门票 3 连确认；单段等待用，连刷用 `wxgrind` |
 | 补开自动战斗 | `wxautoensure.ps1` | 各链自带，一般不用手调 |

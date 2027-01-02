@@ -15,8 +15,8 @@ $scripts = $PSScriptRoot
 $hwnd = Find-GameWindow -Pid2 $Pid2
 if ($hwnd -eq [IntPtr]::Zero) { "ERR: window not found (pid=$Pid2)"; exit 1 }
 if (-not (Confirm-WxForeground $hwnd)) { "ERR: game not foreground (拉回重试后仍不在前台)"; exit 7 }
+if (-not (Assert-WxDesignSize $Pid2)) { "ERR: 窗口无法对齐到设计尺寸 1138x708"; exit 7 }
 $geo = Get-ClientGeometry $hwnd
-if (-not (Test-WxMinClientW $geo.W)) { "ERR: window too small ($($geo.W)x$($geo.H))"; exit 7 }
 "client=$($geo.W)x$($geo.H) scale=$([math]::Round($geo.S,4))"
 
 function Invoke-InlineClick([int]$x, [int]$y) {
