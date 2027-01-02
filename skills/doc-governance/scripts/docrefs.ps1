@@ -1,6 +1,6 @@
 ﻿# docrefs.ps1 — 文档引用面扫描 / 同步（doc-governor v1.1）
 # 用途：改名或移动文档前，先扫出「谁在引用它」；确认后再统一替换，避免断链。
-# 范围：.md 全文 + .ps1 的 # 注释行（排除 backup、归档、.git、.trae）+ 可选 MEMORY.md；-Apply 也严格只改这些位置。
+# 范围：.md 全文 + .ps1 的 # 注释行（排除 归档、.git、.trae，原 backup/ 2027-01-02 并入归档）+ 可选 MEMORY.md；-Apply 也严格只改这些位置。
 # 默认只扫描不修改。加 -Apply 才落盘（必须同时给 -Replace）。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File docrefs.ps1 -Pattern "旧文件名"
@@ -82,7 +82,7 @@ foreach ($f in $files) {
 
 Write-Host '=== docrefs 引用面扫描 ==='
 Write-Host "搜索：$Pattern"
-Write-Host "范围：.md 全文 + .ps1 注释行（排除 backup/归档/.trae）；文件：$($files.Count) 份；命中：$totalHits 处"
+Write-Host "范围：.md 全文 + .ps1 注释行（排除 归档/.trae）；文件：$($files.Count) 份；命中：$totalHits 处"
 Write-Host ''
 
 if ($hits.Count -eq 0) {

@@ -68,7 +68,7 @@ packages\wx-minigame-operator\skills\wechat-minigame-automation\scripts\wxclick.
 
 ## 6. 一次性脚本
 
-- 不往包内塞；放 `冒烟测试/脚本/`，命名 `<用途>-<日期>.ps1`。
+- 不往包内塞；放 `开发与冒烟测试/脚本/`，命名 `<用途>-<日期>.ps1`。
 - 落盘先过 `devbom.ps1 -Path <文件>`，PASS 才准执行。
 - 能用现成工具（`wxwhitebox` / `wxocr` / `wxbtnsig` / `wxrgbcol`）解决的不新写——同一判据只许一个出处。
 

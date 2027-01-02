@@ -112,8 +112,8 @@ foreach ($rule in $liveRules) {
 
 # --- 4. 相对路径断链（正斜杠、反斜杠两种写法都认）---
 # 跳过 packages\：那是专家包源码（包内文档），归包外主档 §5 管，不归本脚本管。
-$scanDirs = @($Root, $docRoot, (Join-Path $Root '冒烟测试'))
-$linkPat = '(开发文档|归档|冒烟测试|测试图片集)[/\\][^\s`|()（）\[\]《》:：<>*]*\.(md|ps1|csv|png|jpg)'
+$scanDirs = @($Root, $docRoot, (Join-Path $Root '开发与冒烟测试'))
+$linkPat = '(开发文档|归档|开发与冒烟测试|测试图片集)[/\\][^\s`|()（）\[\]《》:：<>*]*\.(md|ps1|csv|png|jpg)'
 $checked = @{}
 foreach ($sd in $scanDirs) {
   if (-not (Test-Path $sd)) { continue }
@@ -125,6 +125,7 @@ foreach ($sd in $scanDirs) {
     foreach ($m in [regex]::Matches($t, $linkPat)) {
       $p = $m.Value
       if ($p -match '\.\.\.' -or $p -match '<' -or $p -match '>') { continue }
+      if ($p -match '(^|[/\\])冒烟测试[/\\]') { continue }  # 存量豁免：2027-01-02 冒烟测试更名开发与冒烟测试，历史事件记录不改
       $full = Join-Path $Root ($p -replace '/', '\')
       if (-not (Test-Path $full)) {
         Add-Issue ($f.FullName.Replace($Root + '\', '')) ("断链：" + $p) '改路径或补文件'
@@ -230,7 +231,7 @@ foreach ($k in $lineHome.Keys) {
 }
 
 # --- 10. 冒烟脚本头注三字段（规则唯一真相：wx-dev/references/coding-rules.md「冒烟脚本头注」）---
-$smokeDir = Join-Path $Root '冒烟测试\脚本'
+$smokeDir = Join-Path $Root '开发与冒烟测试\脚本'
 if (Test-Path $smokeDir) {
   foreach ($f in (Get-ChildItem -LiteralPath $smokeDir -File -Filter *.ps1)) {
     $head = @([System.IO.File]::ReadAllLines($f.FullName) | Select-Object -First 40)
@@ -240,7 +241,7 @@ if (Test-Path $smokeDir) {
       if ($l -match '^#\s*状态[：:]\s*(进行中|已落地)') { $hasState = $true }
       if ($l -match '^#\s*复用[：:]\s*(一次性验证|反复使用)') { $hasReuse = $true }
     }
-    $rel = '冒烟测试\脚本\' + $f.Name
+    $rel = '开发与冒烟测试\脚本\' + $f.Name
     if (-not $hasUse) { Add-Issue $rel '冒烟脚本缺头注字段：用途' '顶部补：# 用途：<干什么>' }
     if (-not $hasState) { Add-Issue $rel '冒烟脚本缺头注字段，或状态值非法（须为 进行中/已落地）' '补/改：# 状态：进行中|已落地（词后可加括号说明）' }
     if (-not $hasReuse) { Add-Issue $rel '冒烟脚本缺头注字段，或复用值非法（须为 一次性验证/反复使用）' '补/改：# 复用：一次性验证|反复使用' }
@@ -250,7 +251,7 @@ if (Test-Path $smokeDir) {
 # --- 输出 ---
 Write-Host '=== doccheck 包外文档体检 ==='
 Write-Host "项目根：$Root"
-Write-Host "扫描 md：$($checked.Count) 份（不含 backup/归档/.trae）"
+Write-Host "扫描 md：$($checked.Count) 份（不含 归档/.trae）"
 Write-Host ''
 
 if ($script:softWarns.Count -gt 0) {

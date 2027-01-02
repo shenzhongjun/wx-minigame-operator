@@ -1,6 +1,6 @@
 ﻿# devbom.ps1 — .ps1 落盘双校验：UTF-8 BOM + Parser 语法（wx-dev v0.1）
 # 用途：批量检查 .ps1 是否带 BOM、语法是否 0 错误；-FixBom 字节级补 BOM（绝不用 Get-Content 写回，那会固化乱码）。
-# 铁律参考：工作区记忆「.ps1 落盘必须 BOM+Parser 双校验后才准执行，无例外」；全仓体检不含 backup/归档（史料不追溯）。
+# 铁律参考：工作区记忆「.ps1 落盘必须 BOM+Parser 双校验后才准执行，无例外」；全仓体检不含 归档（史料不追溯，原 backup/ 2027-01-02 并入归档）。
 # 用法：
 #   全仓体检：powershell -NoProfile -ExecutionPolicy Bypass -File devbom.ps1
 #   单件校验：powershell -NoProfile -ExecutionPolicy Bypass -File devbom.ps1 -Path <文件或目录>
@@ -61,7 +61,7 @@ if ($Path -ne '') {
   foreach ($f in (Get-ChildItem -LiteralPath $Root -Recurse -File -Filter *.ps1)) {
     if (-not (Test-Excluded $Root $f.FullName)) { $targets += $f }
   }
-  $scopeLabel = "$Root（不含 backup/归档）"
+  $scopeLabel = "$Root（不含 归档）"
 }
 
 # --- 检查函数 ---

@@ -38,7 +38,7 @@
 | 静态 | .ps1 BOM + Parser 双校验（工具 `devbom.ps1`，规则归技能 wx-dev）                        | ✅ 常态                 |
 | 文档 | wxdoclint（SKILL.md 行数上限/路由完整性/坐标泄漏检测）                                     | ✅ 常态                 |
 | 回归 | 回归图片集离线断言（`测试图片集\回归图片\` + 回归清单.md 第二版；复现脚本 `skills\wx-dev\scripts\wxregress.ps1`） | ✅ 可用                 |
-| 冒烟 | 游戏空间 `冒烟测试\脚本\` 专用件（charsel10 50/50、charswitch10 10/10、minhit 语义单测、前台守卫定向件等） | ✅ 常态                 |
+| 冒烟 | 游戏空间 `开发与冒烟测试\脚本\` 专用件（charsel10 50/50、charswitch10 10/10、minhit 语义单测、前台守卫定向件等） | ✅ 常态                 |
 | 实机 | B 模式（用户摆画面、AI 只读探针）+ 全链 harness（回城链 RETURNCHAIN_OK）                       | ✅ 常态                 |
 | 流程 | 开局协议自检报告、改动后引用扫描、commit                        | ✅ 常态                 |
 | 接线 | **反短路用例**：凡「可注入依赖」（`-Probe`/`-Img` 一类测试开关）的模块，必须另有一条**不注入、走真实依赖**的用例，断言「真实调用行确实执行」而非「逻辑分支对」 | ✅ 常态（事件23 起）          |
@@ -54,10 +54,10 @@
 | **包（唯一入口）** | `packages\wx-minigame-operator\` | 项目内直接加载，无外部副本；git 仓库（版本事实见 §1.3）                                          |
 | GitHub 镜像   | github.com/shenzhongjun/wx-minigame-operator                                | 10-25 建仓，PAT 推送                                                                      |
 | skill 时期快照  | `G:\wechat-minigame-automation`                                             | 10-24~25 用户级 skill 定稿（含 SKILL-修改版/精简版迭代稿、管理新规 v1、19 脚本、references 7 份、「整合进agent了」标记） |
-| 专家包初版快照     | `游戏\wx-minigame-operator\backup\wx-minigame-operator-20261025-1739`                              | 42 文件，体系重打磨优化前（assets 含 1146×711/1142×703 两代旧模板 .bak，尺寸变迁实物证据）                       |
+| 专家包初版快照     | `游戏\wx-minigame-operator\归档\备份-wx-minigame-operator-20261025-1739`                              | 42 文件，体系重打磨优化前（assets 含 1146×711/1142×703 两代旧模板 .bak，尺寸变迁实物证据）                       |
 | 测试图片集        | `游戏\wx-minigame-operator\测试图片集\`（运行截图 36 / 标定图片 15 / 回归图片 14）                                          | 运行截图=AI 过程截图（15 天保留期，全中文名）；标定图片=开发期 `-Img` 验图临时素材（升级为基准就移进回归图片，满 15 天未升级即删）；回归图片=改动后阳性基准（只增不改，三档规则见 `测试图片集/回归清单.md`）；不进 git                        |
-| 冒烟测试件       | `游戏\wx-minigame-operator\冒烟测试\脚本\`（脚本/ 53 + 日志/ 10）                                                  | 历次冒烟/标定/单测/harness，含 probe 重裁 9 状态归一化图；2026-11-02 按类型分「脚本/日志」两目录                                     |
-| 工作日志        | `游戏\wx-minigame-operator\backup\memory-backup-20261029\`                                        | 10-23~28 原始日志（内容已沉淀入历史册，为避免双源漂移移出活动目录）                                            |
+| 冒烟测试件       | `游戏\wx-minigame-operator\开发与冒烟测试\`（脚本/ 4 + 日志/ 3；2027-01-02 目录更名，原「冒烟测试/」）                                                  | 历次冒烟/标定/单测/harness，含 probe 重裁 9 状态归一化图；2026-11-02 按类型分「脚本/日志」两目录                                     |
+| 工作日志        | `游戏\wx-minigame-operator\归档\备份-memory-backup-20261029\`                                        | 10-23~28 原始日志（内容已沉淀入历史册，为避免双源漂移移出活动目录）                                            |
 | 包外开发档案      | `游戏\wx-minigame-operator\开发文档\` + `游戏\wx-minigame-operator\归档\`                                                    | 主档/方案/规范/审查/留痕/交接分类存放，目录与归属见 `README.md` §0~§1；2026-11-02 建体系                        |
 
 ## 4. 仓库与运行入口

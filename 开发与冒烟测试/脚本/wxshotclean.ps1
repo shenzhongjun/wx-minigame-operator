@@ -12,7 +12,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# 项目根 = scripts 的上两级（冒烟测试\脚本 -> 项目根）
+# 项目根 = scripts 的上两级（开发与冒烟测试\脚本 -> 项目根）
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $run  = Join-Path $root '测试图片集\运行截图'
 $reg  = Join-Path $root '测试图片集\回归图片'
@@ -30,11 +30,11 @@ if ($run -notmatch '运行截图$' -or $run -match '回归图片') {
 $limit = (Get-Date).AddDays(-$Days)
 
 # 保护闸：被任何脚本或文档按文件名引用的图，一律不动（它们是标定/回归素材，不是过程截图）
-# 2026-11-06 扩围：改扫全仓 *.md/*.ps1（排除 backup/归档/.git）。此前只扫 冒烟测试+开发文档，
+# 2026-11-06 扩围：改扫全仓 *.md/*.ps1（排除 归档/.git，原 backup/ 已并入 归档）。此前只扫 冒烟测试+开发文档，
 # 漏掉包内 coords.md 的引用，导致 金卡特权礼包弹窗-20261031.png 被误删（开发待办 #21）
 $refText = ''
 foreach ($f in (Get-ChildItem $root -Recurse -File -Include *.ps1, *.md)) {
-    if ($f.FullName -match '\\backup\\|\\归档\\|\\.git\\') { continue }
+    if ($f.FullName -match '\\归档\\|\\.git\\') { continue }
     $refText += [System.IO.File]::ReadAllText($f.FullName)
 }
 

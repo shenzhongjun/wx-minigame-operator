@@ -40,7 +40,7 @@
 #   ② 连续 120 轮没命中 → 先复判页面，连续两次才截图停机（等于点没生效）；
 #   ③ OCR 报错（不在前台 / 引擎不可用）→ 立即停，绝不当成「没洗到」。
 #
-# 状态文件（包外，运行时数据不进包）：默认 <项目根>\运行数据\pet-wash-state.json
+# 状态文件：默认 %LOCALAPPDATA%\PetReroll\state.json（GUI 经 PET_REROLL_DATA 指定数据目录；旧版曾存 <项目根>\运行数据\pet-wash-state.json，2027-01-02 已废弃删除）
 #   字段 attr / keep / rounds / hits / stats{四属性各自 rounds,hits} / updated；
 #   每轮落盘，分段接续靠它；切换目标属性时 keep 清零，统计按属性分开累计。
 #
