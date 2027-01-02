@@ -21,7 +21,7 @@
 
 | 项      | 值                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------- |
-| 当前版本   | 主包 **v1.10.0**（2026-12-30）：新增 `wxwait.ps1` 单段等目标画面薄壳（替代手写循环冷启 `wxprobe`，3 连确认滤瞬时体力误报），并修复 `Wait-WxState` 改按真实墙钟计时、超时前补读最新画面状态；旧命令照旧可用。逐版事实见 `开发文档/历史/版本详录.md` |
+| 当前版本   | 主包 **v1.11.1**（2027-01-02）：体力读取改走副本页链路 `wxstamread.ps1`（起点须主城，连读 3 次一致后返回主城），删除主城体力识别 `topbarstam` 与薄壳 `wxstamnum.ps1`；离线回归改为 `skills/wx-dev/scripts/wxregress.ps1` 按 6 组自动断言探针+OCR；OCR 灰度备图改用内嵌 C# 加速；`autobtn`/`charsel`/`server`/`ticketpop` 容错调整。逐版事实见 `开发文档/历史/版本详录.md` |
 | 包位置    | **唯一入口**：`packages/wx-minigame-operator/`；直接按这个目录加载，不发布副本（2026-12-28 定版） |
 | GitHub | <https://github.com/shenzhongjun/wx-minigame-operator> （2026-10-25 建仓推送）                          |
 | 代码规模   | 主包 .ps1（刷图循环 wxgrind 等）、references 6 份（含 dungeon-runs.md 1 篇）、agent 定义 1 份；提交记录看 `git log` |

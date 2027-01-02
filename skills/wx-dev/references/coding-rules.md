@@ -43,7 +43,7 @@
 
 **判定标准：输入同一张图，输出逐字不变——变了就是漂移，不算通过。**
 
-- 离线回归：跑 `skills\wx-dev\scripts\wxregress.ps1`（25 张图的探针 `Screen`/`Popup`/`Retry` + OCR `Tasks` 自动断言，期望见脚本 `$cases` 与 `测试图片集/回归清单.md` §二）。改单块功能用 `-Group <组>`（或逗号多组）选跑，不带 `-Group` 为全量；脚本自己判过：全过 exit 0、有失败 exit 2、参数错 exit 4、引擎不可用 exit 7。
+- 离线回归：跑 `skills\wx-dev\scripts\wxregress.ps1`（按 `$cases` 登记的样本做探针 `Screen`/`Popup`/`Retry` + OCR `Tasks` 自动断言，`$cases` 须与 `回归图片/` 目录一一对应，期望见 `测试图片集/回归清单.md` §二）。改单块功能用 `-Group <组>`（或逗号多组）选跑，不带 `-Group` 为全量；脚本自己判过：全过 exit 0、有失败 exit 2、参数错 exit 4、引擎不可用 exit 7。
 - 回归未覆盖处：离线逐图对比（`wxprobe/wxpopup -Img <截图>`，改动前后 STATE / POPUP 输出逐字相同，含 OCR 中文）+ 实机完整链 `EXIT=0`（`-Perf` 对比耗时，默认关，别常驻打印）。
 
 ## 实测经验（数据留痕）

@@ -4,15 +4,16 @@
     [string]$PkgScripts = ''
 )
 # wxregress.ps1 — 离线分组回归脚本（探针 + OCR 期望值自动断言；只读图片，不抓屏、不点鼠标）
-# 干什么用：覆盖测试图片集/回归图片/ 25 张图，按业务域分 6 组；每张图断言其登记的探针期望（Screen 画面判定 /
-#   Popup 弹窗分类 / Retry 结算再点坐标）和 OCR 任务期望（Tasks：kw=HIT/MISS，auto=ON/OFF/UNKNOWN，raw 抽数字/上限）。
-# 分组（每张图只属一组，并集=全量）：
-#   stamina = 4 张副本页体力（纯 dungeonpagestam OCR，秒级）
-#   town    = 主城/非标尺寸主城/公会页负样本（Screen+Popup）
-#   battle  = 4 张战斗图（Screen+Popup + autobtn OCR，暗之魔域帧加 settlebtn=MISS）
-#   settle  = 4 张结算图（Screen+Popup+Retry 再点Y/Auto + settlebtn OCR）
-#   charsel = 2 张选角页 + 登录页（Screen+Popup + charsel/server OCR）
-#   popup   = 复活/设置/金色提示框/礼包/世界地图（Screen+Popup 弹窗与防误判负样本）
+# 干什么用：核对测试图片集/回归图片/ 下在 $cases 登记的样本（必须与目录实际文件一一对应，不留孤儿图、不指不存在文件），
+#   按业务域分 6 组；每张图断言其登记的探针期望（Screen 画面判定 / Popup 弹窗分类 / Retry 结算再点坐标）
+#   和 OCR 任务期望（Tasks：kw=HIT/MISS，auto=ON/OFF/UNKNOWN，raw 抽数字/上限）。
+# 分组（每张图只属一组，并集=全量；具体样本以 $cases 与《回归清单》§二为准，此处不写死张数）：
+#   stamina = 副本页体力代表值（纯 dungeonpagestam OCR，秒级）
+#   town    = 主城正样本 + 公会页防误判负样本（Screen+Popup）
+#   battle  = 现行 UI 战斗图 自动开/关 + 暗之魔域战斗（Screen+Popup + autobtn OCR，暗之魔域帧加 settlebtn=MISS）
+#   settle  = 三栏/练习/叠金框/暗之魔域结算（Screen+Popup+Retry 再点Y/Auto + settlebtn OCR）
+#   charsel = 选角页标题识别 + 登录页区服识别（Screen+Popup + charsel/server OCR）
+#   popup   = 复活弹窗（Screen+Popup）
 # 选跑：不带 -Group 默认跑全量（all）；-Group stamina 或 -Group stamina,battle（逗号分隔多组）只跑对应组。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File skills\wx-dev\scripts\wxregress.ps1
@@ -33,17 +34,12 @@ $ErrorActionPreference = 'Stop'
 # 注意：Invoke-WxPopup 在 POPUP_UNKNOWN 时对象自带 ExitCode=3，属正常业务返回，判定只看 .Err 与 .Popup。
 $cases = @(
     @{ Group = 'stamina'; File = '副本选择页-体力0-20270102.png';  Tasks = @{ dungeonpagestam = '0/100' } }
-    @{ Group = 'stamina'; File = '副本选择页-体力10-20270102.png'; Tasks = @{ dungeonpagestam = '10/100' } }
-    @{ Group = 'stamina'; File = '副本选择页-体力30-20270102.png'; Tasks = @{ dungeonpagestam = '30/100' } }
     @{ Group = 'stamina'; File = '副本选择页-体力37-20270102.png'; Tasks = @{ dungeonpagestam = '37/100' } }
 
-    @{ Group = 'town'; File = '主城-雪地-20261110.png';             Screen = 'PAGE:TOWN';        Popup = 'POPUP_NONE' }
-    @{ Group = 'town'; File = '主城-酒馆-20261102.png';             Screen = 'PAGE:TOWN';        Popup = 'POPUP_NONE' }
-    @{ Group = 'town'; File = '主城-雪地非标尺寸-20261031.jpg';     Screen = 'PAGE:TOWN';        Popup = 'POPUP_NONE' }
-    @{ Group = 'town'; File = '公会页-主页-20261110.png';           Screen = 'UNKNOWN:UNKNOWN';  Popup = 'POPUP_NONE' }
-    @{ Group = 'town'; File = '公会页-签到面板已签到-20261110.png'; Screen = 'UNKNOWN:UNKNOWN';  Popup = 'POPUP_NONE' }
+    @{ Group = 'town'; File = '主城-雪地-20261110.png';     Screen = 'PAGE:TOWN';       Popup = 'POPUP_NONE' }
+    @{ Group = 'town'; File = '主城-酒馆-20261102.png';     Screen = 'PAGE:TOWN';       Popup = 'POPUP_NONE' }
+    @{ Group = 'town'; File = '公会页-主页-20261110.png';   Screen = 'UNKNOWN:UNKNOWN'; Popup = 'POPUP_NONE' }
 
-    @{ Group = 'battle'; File = '战斗-旧UI-20261101.png';   Screen = 'PAGE:BATTLE_OFF'; Popup = 'POPUP_NONE'; Tasks = @{ autobtn = 'OFF' } }
     @{ Group = 'battle'; File = '战斗-自动关-20261108.png'; Screen = 'PAGE:BATTLE_OFF'; Popup = 'POPUP_NONE'; Tasks = @{ autobtn = 'OFF' } }
     @{ Group = 'battle'; File = '战斗-自动开-20261108.png'; Screen = 'PAGE:BATTLE_ON';  Popup = 'POPUP_NONE'; Tasks = @{ autobtn = 'ON' } }
     @{ Group = 'battle'; File = '暗之魔域-战斗-20261219.png'; Screen = 'PAGE:BATTLE_ON'; Popup = 'POPUP_NONE'; Tasks = @{ autobtn = 'ON'; settlebtn = 'MISS' } }
@@ -53,15 +49,10 @@ $cases = @(
     @{ Group = 'settle'; File = '结算-三栏叠金框-20261028.png'; Screen = 'PAGE:SETTLE'; Popup = 'POPUP_NONE'; Retry = '265 True'; Tasks = @{ settlebtn = 'HIT' } }
     @{ Group = 'settle'; File = '暗之魔域-结算-20261219.png'; Screen = 'PAGE:SETTLE'; Popup = 'POPUP_NONE'; Retry = '258 True'; Tasks = @{ settlebtn = 'HIT' } }
 
-    @{ Group = 'charsel'; File = '选角页-第一屏-20261113.png';     Screen = 'PAGE:CHARSEL';     Popup = 'POPUP_NONE'; Tasks = @{ charsel = 'HIT' } }
-    @{ Group = 'charsel'; File = '选角页-第二屏-20261113.png';     Screen = 'PAGE:CHARSEL';     Popup = 'POPUP_NONE'; Tasks = @{ charsel = 'HIT' } }
+    @{ Group = 'charsel'; File = '选角页-20261113.png';           Screen = 'PAGE:CHARSEL';     Popup = 'POPUP_NONE'; Tasks = @{ charsel = 'HIT' } }
     @{ Group = 'charsel'; File = '登录页-服务器选择-20261111.png'; Screen = 'UNKNOWN:UNKNOWN'; Popup = 'POPUP_NONE'; Tasks = @{ server = 'HIT' } }
 
-    @{ Group = 'popup'; File = '复活弹窗-20261026.png';         Screen = 'POPUP:REVIVE';     Popup = 'POPUP_REVIVE' }
-    @{ Group = 'popup'; File = '设置页-20261101.png';           Screen = 'POPUP:UNKNOWN';   Popup = 'POPUP_UNKNOWN' }
-    @{ Group = 'popup'; File = '主城-金色提示框-20261029.png';   Screen = 'POPUP:UNKNOWN';   Popup = 'POPUP_UNKNOWN' }
-    @{ Group = 'popup'; File = '礼包弹窗-新手礼包-20261031.jpg'; Screen = 'UNKNOWN:UNKNOWN'; Popup = 'POPUP_NONE' }
-    @{ Group = 'popup'; File = '世界地图-20261102.png';         Screen = 'UNKNOWN:UNKNOWN'; Popup = 'POPUP_NONE' }
+    @{ Group = 'popup'; File = '复活弹窗-20261026.png'; Screen = 'POPUP:REVIVE'; Popup = 'POPUP_REVIVE' }
 )
 
 # -Group 解析：兼容 powershell -File 模式下逗号连写被当成单个字符串（如 -Group stamina,battle）

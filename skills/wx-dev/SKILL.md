@@ -40,7 +40,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 | 闸 | 工具 | 标准 |
 |---|---|---|
-| 离线回归 | 跑 `skills\wx-dev\scripts\wxregress.ps1`（25 图探针+OCR 自动断言；默认全量，局部用 `-Group stamina/town/battle/settle/charsel/popup` 或逗号多组，映射见 `verify.md` §2） | 脚本自动判过：全过 exit 0；有失败 exit 2（参数错 4、引擎不可用 7） |
+| 离线回归 | 跑 `skills\wx-dev\scripts\wxregress.ps1`（按 `$cases` 登记样本做探针+OCR 自动断言，与 `回归图片/` 一一对应；默认全量，局部用 `-Group stamina/town/battle/settle/charsel/popup` 或逗号多组，映射与收录门槛见 `verify.md` §2） | 脚本自动判过：全过 exit 0；有失败 exit 2（参数错 4、引擎不可用 7） |
 | 文档体检 | `doc-governance` 的 `doccheck.ps1` | 0 违规 |
 | 提交前自检 | `references/verify.md` §4 清单；`.ps1` 过 `devbom.ps1`、包内 .md 过 `wxdoclint.ps1` | 受影响项逐条过；未实机标「待实测」，遗留风险写进开发报告 |
 
@@ -48,7 +48,7 @@ description: wx-minigame-operator 项目的开发执行技能。修 bug、改包
 
 ### ④ 发版与收尾
 
-发版须用户明确批准：按下面三档定号 → 改 `plugin.json` 版本号 → commit（信息写「对应专家包版本 vX.Y.Z」）→ `git tag -a vX.Y.Z -m "主题摘要"` → `git push origin main --follow-tags`。2026-12-28 起不发布任何专家包副本（无部署脚本）。日常改码可先 commit，不自动改号、打 tag 或推送。
+发版须用户明确批准：按下面三档定号 → 同步下方三处版本号 → commit → `git tag -a vX.Y.Z -m "主题摘要"` → `git push origin main --follow-tags`。2026-12-28 起只按目录直接加载，不发布任何专家包副本（无部署脚本）。日常改码可先 commit，不自动改号、打 tag 或推送。
 
 **档位判据（唯一判据：操作员看到的用法，不看代码改了多少）**
 
@@ -78,7 +78,7 @@ OCR 判据的实机验收固定在客户区 **1138×708** 一档（2026-12-08 �
 4. 不手改 `installed_plugins.json`。
 5. 结果与已知事实矛盾 → 停手报用户，禁止叠机制自救。
 6. **遇到问题要往根处挖**：尽可能从根源上解决问题，避免打补丁式修复——如果改法是「看到什么现象就加一条判据」，说明还没挖到根，先停下来问「这个数据本来该由谁准确提供」。
-7. **发版须经用户明确批准**：commit 可以自己打；改 `plugin.json` 版本号、`git tag`、`git push` 都必须先得到用户点头。
+7. **发版须经用户明确批准**：commit 可以自己打；改版本号（下述三处版本文件）、`git tag`、`git push` 都必须先得到用户点头。
 
 ## 4. 脚本
 
